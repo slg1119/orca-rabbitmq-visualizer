@@ -162,6 +162,18 @@ Your coding agents get the same view through a local MCP server, with writes off
 - **Agents**: the MCP tool `rabbitmq_tap` `{ vhost?, exchange? | queue?, routing_key?, seconds? (1–30, default 10), max_messages? (1–200, default 50) }` taps for a few seconds, deletes the tap queue and returns what it saw (payloads up to 4 KiB). It counts as a write: refused when read-only or `mcpAllowWrites` is off.
 </details>
 
+<details>
+<summary><b>Live flow</b>: messages moving through the broker</summary>
+
+<br>A second panel, **RabbitMQ Flow** (activity icon; the **RabbitMQ: Toggle live flow** command opens the right sidebar), draws the broker left to right: producers (connections that publish, grouped by app) → exchanges → queues → consumers (grouped by app). Dots travel along every edge at a constant speed with a density that grows with log(msg/s), so busy paths stream and idle ones stand still. Edges are labelled with their rate; dead-letter edges (queue → `x-dead-letter-exchange` → DLQ) are dashed red; queues grow and glow with depth, take the warning/danger colours of your thresholds, and DLQs holding messages pulse.
+
+- **Controls**: vhost picker, **Hide idle**, **Pause** (stops polling and animation), a legend, hover tooltips (name, msg/s in/out, depth, consumers) and a selection strip: click a node or an edge for its details. **Tap messages** on a selected exchange, queue or edge opens the Live tap feed for that path below the graph (closing it stops the tap).
+- **Data** (`rmq.flow { vhost?, maxNodes? }`, read only, GET only): per tick six column-filtered lists (queues, exchanges, bindings, channels, connections, consumers), `/api/overview` rates mode at most every 30 s, and `GET /api/exchanges/{vhost}/{name}` for at most the 30 busiest exchanges, whose `incoming`/`outgoing` give exact per-channel and per-queue rates. RabbitMQ fills those only with `management.rates_mode = detailed`; otherwise (the default `basic`) the edges are estimated from bindings and per-object rates, marked as such, and the detail requests stop after the first empty answer. With `rates_mode = none` the graph shows bindings with no rates and says so.
+- **Big brokers**: the busiest 40 nodes stay (DLQs holding messages always do), the rest of each column folds into a "+N more" node. Node ids and order stay stable between ticks, so nothing jumps; new nodes slot in next to their neighbours and positions ease into place.
+- **Cost**: the panel polls every `flowSeconds` (default 2, minimum 1) only while it is visible, one request at a time, separately from the status bar poll. At most 600 particles are drawn, with `requestAnimationFrame`, and the animation stops while the panel is hidden.
+- **Try it without a broker**: `node scripts/flow-demo.mjs` serves the panel on a fictional shop broker at `http://127.0.0.1:47680/src/flow/index.html?demo`.
+</details>
+
 ## 🔀 Broker profiles and .env detection
 
 Save several brokers (local, staging, production …) as profiles and switch with the **Broker profile** select at the top of the panel.

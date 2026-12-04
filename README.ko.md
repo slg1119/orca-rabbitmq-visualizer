@@ -162,6 +162,18 @@ RabbitMQ Visualizer는 브로커를 지금 일하는 곳으로 가져옵니다. 
 - **에이전트**: MCP 도구 `rabbitmq_tap` `{ vhost?, exchange? | queue?, routing_key?, seconds? (1–30, 기본 10), max_messages? (1–200, 기본 50) }`이 몇 초 동안 tap한 뒤 tap 큐를 지우고 본 메시지를 돌려줍니다(payload는 4 KiB까지). 쓰기로 취급하므로 읽기 전용이거나 `mcpAllowWrites`가 꺼져 있으면 거절됩니다.
 </details>
 
+<details>
+<summary><b>Live flow</b>: 브로커를 오가는 메시지를 실시간으로</summary>
+
+<br>두 번째 패널 **RabbitMQ Flow**(activity 아이콘, **RabbitMQ: Toggle live flow** 명령으로 오른쪽 사이드바를 엽니다)가 브로커를 왼쪽에서 오른쪽으로 그립니다: producer(publish하는 연결, 앱별로 묶음) → exchange → 큐 → consumer(앱별로 묶음). 모든 edge 위로 점이 일정한 속도로 흐르고, 밀도는 log(msg/s)에 비례해서 바쁜 경로는 쏟아지고 한가한 경로는 멈춰 있습니다. edge에는 속도가 붙고, dead-letter edge(큐 → `x-dead-letter-exchange` → DLQ)는 빨간 점선입니다. 큐는 쌓인 메시지만큼 커지고 빛나며 경고/위험 임계값 색을 따르고, 메시지가 쌓인 DLQ는 깜빡입니다.
+
+- **조작**: vhost 선택, **Hide idle**, **Pause**(poll과 애니메이션 정지), 범례, 마우스를 올리면 툴팁(이름, 초당 in/out, 쌓인 수, consumer 수), 노드나 edge를 클릭하면 아래에 상세가 나옵니다. 선택한 exchange·큐·edge에서 **Tap messages**를 누르면 그 경로의 Live tap 피드가 그래프 아래에 열립니다(닫으면 tap도 멈춥니다).
+- **데이터** (`rmq.flow { vhost?, maxNodes? }`, 읽기 전용, GET만): 매 tick마다 열 필터를 건 목록 6개(큐, exchange, 바인딩, 채널, 연결, consumer), `/api/overview`의 rates mode(최대 30초에 한 번), 가장 바쁜 exchange 최대 30개의 `GET /api/exchanges/{vhost}/{name}`. 여기의 `incoming`/`outgoing`이 채널별·큐별 정확한 속도를 줍니다. RabbitMQ는 `management.rates_mode = detailed`일 때만 이 값을 채우므로, 기본값 `basic`에서는 바인딩과 객체별 속도로 edge를 추정하고(추정이라고 표시), 첫 빈 응답 뒤로는 상세 요청을 보내지 않습니다. `rates_mode = none`이면 속도 없이 바인딩만 보여주고 그렇다고 알려줍니다.
+- **큰 브로커**: 가장 바쁜 노드 40개만 남기고(메시지가 쌓인 DLQ는 항상 남김), 나머지는 열마다 "+N more" 노드로 접습니다. 노드 id와 순서는 tick 사이에 유지되어 화면이 튀지 않고, 새 노드는 이웃 옆에 끼워지며 위치는 부드럽게 옮겨갑니다.
+- **부하**: 패널이 보일 때만 `flowSeconds`(기본 2, 최소 1)초마다, 한 번에 하나씩 요청하며 상태 표시줄 poll과는 따로 돕니다. 입자는 최대 600개, `requestAnimationFrame`으로 그리고, 패널이 가려지면 애니메이션도 멈춥니다.
+- **브로커 없이 보기**: `node scripts/flow-demo.mjs`를 실행하면 가상의 쇼핑몰 브로커로 `http://127.0.0.1:47680/src/flow/index.html?demo`에서 패널을 띄웁니다.
+</details>
+
 ## 🔀 브로커 프로필과 워크스페이스 .env 감지
 
 여러 브로커(로컬, 스테이징, 운영 …)를 프로필로 저장해 패널 상단의 **Broker profile** Select로 바꿉니다.

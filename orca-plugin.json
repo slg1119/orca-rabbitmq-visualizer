@@ -63,6 +63,13 @@
         "icon": "layers",
         "entry": "src/panel.tsx",
         "ui": "components"
+      },
+      {
+        "id": "flow",
+        "title": "RabbitMQ Flow",
+        "icon": "activity",
+        "entry": "src/flow/index.html",
+        "ui": "html"
       }
     ],
     "commands": [
@@ -74,6 +81,11 @@
       {
         "id": "rabbitmq.refresh",
         "title": "RabbitMQ: Refresh now"
+      },
+      {
+        "id": "rabbitmq.openFlow",
+        "title": "RabbitMQ: Toggle live flow",
+        "action": "sidebar.right.toggle"
       }
     ],
     "statusBarItems": [
@@ -130,6 +142,15 @@
         "description": "Seconds between refreshes.",
         "minimum": 2,
         "maximum": 300
+      },
+      {
+        "key": "flowSeconds",
+        "title": "Live flow refresh (seconds)",
+        "type": "integer",
+        "default": 2,
+        "description": "Seconds between live flow updates while the RabbitMQ Flow panel is visible.",
+        "minimum": 1,
+        "maximum": 60
       },
       {
         "key": "metric",
