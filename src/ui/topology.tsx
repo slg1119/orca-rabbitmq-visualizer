@@ -11,11 +11,16 @@ const data = atom<Topology | null>('topologyData', null)
 const open = atom<Record<View, string[]>>('topologyOpen', { routing: [], dlx: [] })
 const picked = atom<string | null>('topologyPicked', null)
 
+/** Check scenarios only (CheckSeed.expandTopology): open every item of both views on the first load. */
+let expandOnLoad = false
+export function expandTopologyOnLoad() { expandOnLoad = true }
+
 /** Called by the panel's refresh while the Topology tab shows. */
 export async function loadTopology(): Promise<void> {
   const first = read(data) === null
   const t = await plugin.request('rmq.topology', {})
   set(data, t)
+  if (first && expandOnLoad) { set(open, { routing: build(t, 'routing', read(filter)).parents, dlx: build(t, 'dlx', read(filter)).parents }); return }
   // A filter kept from an earlier session opens what it matches on the first load.
   const v = read(view), term = read(filter)
   if (first && term.trim() && !read(open)[v].length) set(open, { ...read(open), [v]: build(t, v, term).parents })

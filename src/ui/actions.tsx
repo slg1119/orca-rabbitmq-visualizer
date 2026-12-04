@@ -1,6 +1,6 @@
 // Management controls: publish, get messages, purge/delete, add queue, close connection.
 // Every draft lives in a keyed memory atom, so auto refresh and hot reload never reset what was typed.
-import { atom, read, update, plugin, Stack, Row, Box, Heading, Text, Button, Input, Textarea, Switch, Select, Checkbox, Collapsible, Separator } from 'orca'
+import { atom, read, set, update, plugin, Stack, Row, Box, Heading, Text, Button, Input, Textarea, Switch, Select, Checkbox, Collapsible, Separator } from 'orca'
 import {
   parseKeyValues, checkPublish, wholeNumberIn, publishSummary,
   MAX_PAYLOAD_BYTES, MAX_PEEK, type PayloadEncoding, type PeekResult, type PublishRequest
@@ -27,6 +27,20 @@ const peekForms = atom<Record<string, PeekForm>>('peekForms', {})
 const peekResults = atom<Record<string, PeekResult>>('peekResults', {})
 const deleteOptions = atom<Record<string, { ifEmpty: boolean; ifUnused: boolean }>>('deleteOptions', {})
 const queueDraft = atom<QueueDraft>('addQueueDraft', blankQueue)
+
+/**
+ * Check scenarios only (src/showcase.ts): a replayed still frame cannot press Get or type a payload,
+ * so a scenario may seed these in-memory drafts and results here. Nothing in the plugin writes it.
+ */
+export type CheckSeed = { publishDrafts?: Record<string, Partial<Draft>>; peekResults?: Record<string, PeekResult>; expandTopology?: boolean }
+const checkSeed = atom<CheckSeed | null>('checkSeed', null, { persist: 'plugin' })
+export function applyCheckSeed(): CheckSeed | null {
+  const seed = read(checkSeed)
+  if (!seed) return null
+  if (seed.publishDrafts) set(drafts, Object.fromEntries(Object.entries(seed.publishDrafts).map(([k, d]) => [k, { ...blankDraft, ...d }])))
+  if (seed.peekResults) set(peekResults, seed.peekResults)
+  return seed
+}
 
 export const queueTarget = (vhost: string, name: string) => JSON.stringify(['q', vhost, name])
 export const exchangeTarget = (vhost: string, name: string) => JSON.stringify(['x', vhost, name])

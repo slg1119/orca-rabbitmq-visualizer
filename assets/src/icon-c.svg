@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+<defs>
+  <linearGradient id="base" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1A1F45"/><stop offset="1" stop-color="#070A18"/></linearGradient>
+  <radialGradient id="spot" cx="0.5" cy="0.42" r="0.6"><stop offset="0" stop-color="#6D4BFF" stop-opacity="0.35"/><stop offset="1" stop-color="#6D4BFF" stop-opacity="0"/></radialGradient>
+  <linearGradient id="glyph" x1="0.1" y1="0" x2="0.9" y2="1"><stop offset="0" stop-color="#22E1FF"/><stop offset="0.5" stop-color="#8B5CFF"/><stop offset="1" stop-color="#FF4FD8"/></linearGradient>
+  <linearGradient id="rim" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="0.22"/><stop offset="0.5" stop-color="#fff" stop-opacity="0.04"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+  <filter id="glow" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="9"/></filter>
+</defs>
+<rect x="8" y="8" width="240" height="240" rx="56" fill="url(#base)"/>
+<rect x="8" y="8" width="240" height="240" rx="56" fill="url(#spot)"/>
+<rect x="9.5" y="9.5" width="237" height="237" rx="54.5" fill="none" stroke="url(#rim)" stroke-width="3"/>
+<g id="g" fill="none" stroke-width="20" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M104 132V66a16 16 0 0 1 32 0"/>
+  <path d="M136 66v12M152 132V58a16 16 0 0 1 32 0v74"/>
+  <path d="M74 166a54 54 0 0 1 108 0c0 30-24 50-54 50s-54-20-54-50Z"/>
+</g>
+<use href="#g" stroke="url(#glyph)" filter="url(#glow)" opacity="0.6"/>
+<use href="#g" stroke="url(#glyph)"/>
+<g fill="url(#glyph)"><circle cx="110" cy="166" r="9"/><circle cx="146" cy="166" r="9"/></g>
+</svg>

@@ -1,0 +1,42 @@
+<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="media.css"></head><body>
+<div class="bg"></div><div class="grid"></div><div class="noise"></div>
+<div class="copy" style="left:80px;top:84px;width:480px">
+  <div class="eyebrow"><img src="icon.svg" alt="">MCP server</div>
+  <h1>Built for<br><span class="grad">agents, too.</span></h1>
+  <p class="sub">A local MCP server lets your coding agents read queues and peek at messages. Publishing and redrive stay off until you allow them.</p>
+</div>
+<div class="card" style="left:80px;top:470px;width:480px">
+  <div class="card-h">rabbitmq · MCP tools</div>
+  <div class="tools">
+    <div><code>rabbitmq_overview</code><span class="r">read</span></div>
+    <div><code>rabbitmq_list_queues</code><span class="r">read</span></div>
+    <div><code>rabbitmq_get_queue</code><span class="r">read</span></div>
+    <div><code>rabbitmq_peek_messages</code><span class="r">read</span></div>
+    <div><code>rabbitmq_publish</code><span class="w">write · opt-in</span></div>
+    <div><code>rabbitmq_redrive_dlq</code><span class="w">write · opt-in</span></div>
+  </div>
+  <div class="tools-f">http://127.0.0.1:15690/mcp · local only</div>
+</div>
+<div class="win chat" style="left:620px;top:64px;width:920px;height:872px">
+  <div class="titlebar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="t">Agent — demo-shop</span></div>
+  <div class="msgs">
+    <div class="me">Checkout feels slow. Is anything backing up in RabbitMQ?</div>
+    <div class="call"><div class="call-h"><span class="tag">MCP</span> rabbitmq_list_queues <span class="args">{ "nonEmptyOnly": true, "limit": 4 }</span></div>
+      <table><tr><th>queue</th><th>ready</th><th>unacked</th><th>consumers</th><th>in/s</th><th>out/s</th></tr>
+      <tr><td>orders.created</td><td>760</td><td>52</td><td>6</td><td>14</td><td>15</td></tr>
+      <tr><td>inventory.reserve</td><td>140</td><td>16</td><td>3</td><td>8</td><td>9</td></tr>
+      <tr><td>email.send</td><td>90</td><td>7</td><td>2</td><td>4.5</td><td>5.2</td></tr>
+      <tr class="dl"><td>orders.created.dlq <em>DLQ</em></td><td>24</td><td>0</td><td>0</td><td>0</td><td>0</td></tr></table></div>
+    <div class="call"><div class="call-h"><span class="tag">MCP</span> rabbitmq_peek_messages <span class="args">{ "queue": "orders.created.dlq", "count": 2 }</span></div>
+      <pre>ord_7e91c4  x-death rejected ×3  "payment_declined: card expired"
+ord_7e93aa  x-death rejected ×3  "inventory: SKU-LAMP-02 out of stock"</pre></div>
+    <div class="ai"><b>No real backlog:</b> orders.created holds 812 messages but drains faster than it fills (15/s out, 14/s in), so it clears in about 15 minutes.<br><br>
+      The real issue is <b>24 orders dead-lettered</b> after 3 rejections: an expired card and an out-of-stock SKU. Want me to redrive them to <code>orders.created</code> once the inventory fix ships?</div>
+    <div class="me">Fix is deployed. Go ahead.</div>
+    <div class="call warn"><div class="call-h"><span class="tag">MCP</span> rabbitmq_redrive_dlq <span class="args">{ "from": "orders.created.dlq" }</span></div>
+      <pre>not_permitted · "Let agents publish and redrive" is off in the plugin settings</pre></div>
+    <div class="ai">Writes are off for agents, so nothing moved. Turn that setting on, or press <b>Redrive messages</b> on <code>orders.created.dlq</code> in the panel.</div>
+  </div>
+  <div class="composer">Ask the agent…<span>⏎</span></div>
+</div>
+<script src="media.js"></script></body></html>

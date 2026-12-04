@@ -4,8 +4,45 @@
   "id": "rabbitmq-visualizer",
   "publisher": "slg1119",
   "name": "RabbitMQ Visualizer",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "RabbitMQ in Orca: live status bar, a management-console panel (queues, exchanges, connections, topology, admin), publishing, DLQ redrive, watchlist, alerts, broker profiles and an MCP server for agents.",
+  "icon": "assets/icon.png",
+  "cover": {
+    "path": "assets/cover.png",
+    "alt": "RabbitMQ Visualizer title with a rabbit icon, the status bar item (1.2k msgs, DLQ 24) and stacked panels of a demo shop broker."
+  },
+  "screenshots": [
+    {
+      "path": "assets/screenshots/01-status-overview.png",
+      "alt": "Orca with the RabbitMQ panel overview (watched queues, totals), a trends card and the status bar item with its tooltip.",
+      "caption": "Status bar and overview"
+    },
+    {
+      "path": "assets/screenshots/02-queues-detail.png",
+      "alt": "The Queues table of a demo shop broker in the light theme, next to the orders.created queue detail with rates, consumers and bindings.",
+      "caption": "Queues and queue details"
+    },
+    {
+      "path": "assets/screenshots/03-publish-inspect.png",
+      "alt": "The Publish message form filled with headers, properties and a JSON payload, beside Get messages showing a pretty-printed JSON order.",
+      "caption": "Publish and inspect messages"
+    },
+    {
+      "path": "assets/screenshots/04-topology.png",
+      "alt": "The routing tree from exchanges through bindings to queues, and dead-letter chains with one DLQ holding 24 messages.",
+      "caption": "Topology and dead-letter chains"
+    },
+    {
+      "path": "assets/screenshots/05-dlq-watchlist.png",
+      "alt": "Watched queues and an alert for 24 dead-lettered messages, the status bar item, and the orders.created.dlq detail with x-death headers and Redrive messages.",
+      "caption": "DLQ redrive, watchlist and alerts"
+    },
+    {
+      "path": "assets/screenshots/06-mcp-agents.png",
+      "alt": "The list of rabbitmq MCP tools and an agent chat that lists queues, peeks at the DLQ and is refused a redrive because agent writes are off.",
+      "caption": "MCP tools for agents"
+    }
+  ],
   "author": {
     "name": "slg1119",
     "url": "https://github.com/slg1119"

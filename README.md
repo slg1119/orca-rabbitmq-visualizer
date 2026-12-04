@@ -1,28 +1,274 @@
-# RabbitMQ Visualizer
+<a id="top"></a>
 
-Orca 1.4.276+ desktop plugin showing RabbitMQ message counts, rates and alerts in the status bar. Click the status item to toggle the sidebar. The RabbitMQ panel is a read-only monitoring console with Overview, Connections, Channels, Exchanges, Queues, Topology and Admin tabs. Sort the tables and select a queue or exchange to inspect its properties, rates, consumers and bindings. Open Management UI links to the configured management URL.
+<div align="center">
 
-The panel's Auto refresh selector (Off, 2, 5, 10, 30 or 60 seconds; default 5) refreshes the active view while visible. The status bar continues its background polling independently. The selected tab and refresh interval persist across panel sessions.
+**English** | [한국어](README.ko.md)
 
-## 관리 기능 (Management actions)
+<img src="assets/cover.png" alt="RabbitMQ Visualizer: the status bar item and stacked panels of a demo broker" width="100%">
 
-RabbitMQ Management 웹 콘솔처럼 패널에서 직접 큐를 조작할 수 있습니다.
+<h1><img src="assets/icon.png" alt="" width="40" align="center">&nbsp;RabbitMQ Visualizer</h1>
 
-- **큐 상세 → Publish message**: 기본 exchange(라우팅 키 = 큐 이름)로 메시지를 보냅니다. Delivery mode(persistent), Headers(`key=value` 한 줄에 하나, 숫자·true/false는 자동 변환), Properties(`content_type`, `correlation_id`, `message_id`, `reply_to`, `expiration`, `priority`, `type`, `app_id`), Payload, 인코딩(string/base64), Repeat(1–100)를 지원합니다. content_type이 JSON인데 payload가 JSON이 아니면 경고만 하고, 60 KiB(Orca 요청 한도 64 KiB)를 넘는 payload는 막습니다. 입력 중인 초안은 큐별로 메모리 atom에 저장되어 자동 새로고침이나 hot reload로 지워지지 않습니다.
-- **큐 상세 → Get messages**: "Nack message requeue true"(기본, 메시지를 큐에 되돌림) 또는 "Ack message requeue false"(메시지 삭제, 파괴적). 메시지마다 exchange, routing key, redelivered, properties, 크기와 payload(JSON이면 보기 좋게 정렬)를 보여줍니다. 자동 새로고침은 절대 Get을 호출하지 않습니다.
-- **큐 상세 → Danger zone**: Purge messages, Delete queue(if-empty / if-unused). 두 단계 확인: 첫 클릭은 "Confirm …" 버튼만 띄우고, 10초가 지나거나 다른 화면으로 이동하면 해제됩니다. 삭제 후에는 목록으로 돌아갑니다.
-- **Exchange 상세**: 라우팅 키 입력이 있는 같은 Publish 폼.
-- **Queues 탭 → Add queue**: vhost, 이름, durable, auto-delete, arguments(`key=value`).
-- **Connections 탭**: 행을 선택하면 두 단계 "Close connection" 버튼이 나타납니다.
-- **큐 상세 → Redrive messages** (DLQ 재처리): 이 큐(보통 DLQ)의 메시지를 원래 큐로 옮깁니다. 펼치면 같은 vhost에서 `arguments['x-dead-letter-routing-key']`가 이 큐 이름인 큐를, 없으면 이름에서 DLQ 접미사(`.dlq`, `-dlq`, `.dead`, `.dlx` …)를 뗀 큐를 대상으로 자동 선택합니다(Select로 변경 가능). 개수는 `all`(빌 때까지, 한 번에 최대 10,000) 또는 1–10,000, "Remove x-death headers"(기본 켜짐)는 `x-death`, `x-first-death-*`, `x-last-death-*` 헤더를 지웁니다. 두 단계 확인("Confirm move N messages to <대상>") 후 실행됩니다.
-  - shovel 플러그인(`GET /api/shovels`가 200)이 켜져 있고 x-death 제거를 끈 경우: 임시 dynamic shovel(`src-delete-after` = 개수 또는 `queue-length`, `ack-mode: on-confirm`)로 브로커가 직접 옮기고, 끝나면 파라미터를 지웁니다. 이동 개수는 큐 통계(약간 지연될 수 있음)로 계산합니다. shovel은 헤더를 바꿀 수 없으므로 x-death 제거가 켜져 있으면 아래 방식을 씁니다.
-  - 그 외: 50개씩 `get`(ack, payload 자르지 않음) → 기본 exchange로 대상 큐에 다시 publish(properties·헤더·payload 인코딩 유지). publish가 실패하거나 라우팅되지 않으면 가져온 나머지 메시지를 원래 큐로 되돌리고 멈춘 뒤 개수를 보고합니다(되돌린 메시지는 큐 끝에 붙습니다).
-- **Publish 폼 → Templates / Recent**: 현재 폼(헤더, properties, payload, 인코딩, persistent, exchange는 routing key까지)을 이름 붙여 저장하고(대상별 `queue:<vhost>/<name>` · `exchange:<vhost>/<name>`, 또는 "Global"), Templates에서 고르면 폼이 채워집니다. 성공한 publish는 대상별 최근 20개가 저장되며(payload는 8 KiB까지) "Load"로 폼에 불러오거나 "Resend"로 다시 보냅니다(8 KiB에서 잘린 항목은 Resend 불가). 둘 다 `persist: 'plugin'` atom이라 패널을 다시 열어도 남습니다.
-- **Get messages → 검색·내보내기**: 결과 위의 "Filter messages"에 일반 텍스트(대소문자 무시) 또는 `/regex/i`를 넣으면 payload·헤더·properties·routing key(base64 payload는 디코드한 텍스트도)로 카드를 걸러 "N of M match"를 보여줍니다. 잘못된 정규식은 오류만 표시하고 거르지 않습니다. "Fetch for search (up to 500)"(requeue 모드 전용)는 최대 500개를 한 번에 가져옵니다. requeue는 redelivered 플래그를 세우고 순서를 바꿀 수 있으며, 응답 1 MiB 한도 때문에 긴 payload는 잘립니다. 카드는 최대 100개만 그리고, "Export JSON"은 걸러진 메시지 전체를 `files.saveAs`(`<queue>-messages.json`)로 저장합니다.
+<p><b>Your RabbitMQ broker, right inside Orca.</b><br>
+A live status bar, a management console in the sidebar, DLQ redrive and an MCP server for your agents.</p>
 
-설정의 **Read-only mode**(`readOnly`)를 켜면 위의 모든 변경 컨트롤이 숨겨지고, 워커도 `rmq.publish`, `rmq.peek`, `rmq.purge`, `rmq.deleteQueue`, `rmq.declareQueue`, `rmq.closeConnection`, `rmq.redrive`, `rmq.searchFetch` 요청을 `not_permitted`로 거부합니다. API 오류는 400/404 → `invalid_params`, 401/403 → `not_permitted`, 그 외 → `action_failed`로 매핑되며 패널에서 해당 컨트롤 옆에 표시됩니다.
+<p>
+<img alt="version 1.0.1" src="https://img.shields.io/badge/version-1.0.1-8b5cff?style=flat-square">
+<img alt="license MIT" src="https://img.shields.io/badge/license-MIT-22e1ff?style=flat-square">
+<img alt="Orca 1.4.276 or newer" src="https://img.shields.io/badge/Orca-%E2%89%A5%201.4.276-6d4bff?style=flat-square">
+<img alt="MCP ready" src="https://img.shields.io/badge/MCP-ready-ff4fd8?style=flat-square">
+<img alt="no build step" src="https://img.shields.io/badge/build%20step-none-4ade80?style=flat-square">
+<img alt="131 tests passing" src="https://img.shields.io/badge/tests-131%20passing-4ade80?style=flat-square">
+</p>
 
-CLI에서 직접 호출할 수도 있습니다 (테스트용 큐에만 사용하세요):
+<p>
+<a href="#-quick-start">Quick start</a> ·
+<a href="#-features">Features</a> ·
+<a href="#-screenshots">Screenshots</a> ·
+<a href="#%EF%B8%8F-configuration">Configuration</a> ·
+<a href="#-mcp-for-agents">MCP</a> ·
+<a href="#-troubleshooting">FAQ</a>
+</p>
+
+</div>
+
+---
+
+## Why
+
+Queues back up while you are deep in code, and the RabbitMQ Management UI sits in a browser tab you forgot about.
+RabbitMQ Visualizer puts the broker where you already are: a status bar item that turns yellow when a dead-letter queue fills,
+and a sidebar console to inspect queues, publish test messages, read dead letters and send them back, all without leaving Orca.
+Your coding agents get the same view through a local MCP server, with writes off until you allow them.
+
+## ✨ Features
+
+<table>
+<tr>
+<td width="33%" valign="top"><b>📟 Live status bar</b><br>Messages, in/out rates and dead letters in every workspace, with a detailed tooltip. Click it to toggle the panel.</td>
+<td width="33%" valign="top"><b>🧭 Management console</b><br>Overview, Connections, Channels, Exchanges, Queues, Topology and Admin tabs, with sortable tables and detail views.</td>
+<td width="33%" valign="top"><b>✉️ Publish, get, purge</b><br>Publish with headers and properties, peek with pretty-printed JSON, purge or delete with a two-step confirm.</td>
+</tr>
+<tr>
+<td valign="top"><b>♻️ DLQ redrive</b><br>Finds a DLQ's source queue and moves messages back, optionally stripping <code>x-death</code> headers.</td>
+<td valign="top"><b>📌 Watchlist &amp; alerts</b><br>Pin queues with their own thresholds; get desktop notifications for critical levels, new dead letters and lost consumers.</td>
+<td valign="top"><b>📈 Trends</b><br>Sparklines for backlog and rates over 5 minutes, 1 hour or 24 hours, kept across restarts.</td>
+</tr>
+<tr>
+<td valign="top"><b>🕸️ Topology &amp; DLX chains</b><br>A routing tree from exchanges to queues, and dead-letter chains that end in DLQs, with cycles and dropped letters flagged.</td>
+<td valign="top"><b>🔀 Profiles &amp; .env detection</b><br>Switch between local, staging and production brokers, or pick up <code>RABBITMQ_URL</code> from the focused workspace's <code>.env</code>.</td>
+<td valign="top"><b>🤖 MCP server</b><br>Six tools for overview, queues, peek, publish and redrive, served on <code>127.0.0.1</code> only.</td>
+</tr>
+<tr>
+<td valign="top" colspan="3"><b>🛡️ Read-only safety</b>: one switch hides and refuses every change. Profiles that look like production start read-only, and passwords live in Orca's encrypted secret store.</td>
+</tr>
+</table>
+
+## 📸 Screenshots
+
+<table>
+<tr>
+<td width="50%"><img src="assets/screenshots/01-status-overview.png" alt="Overview with watched queues, trends and the status bar item"><p align="center"><sub><b>Status bar and overview</b></sub></p></td>
+<td width="50%"><img src="assets/screenshots/02-queues-detail.png" alt="Queues table and queue details"><p align="center"><sub><b>Queues and queue details</b></sub></p></td>
+</tr>
+<tr>
+<td><img src="assets/screenshots/03-publish-inspect.png" alt="Publish form and fetched JSON messages"><p align="center"><sub><b>Publish and inspect messages</b></sub></p></td>
+<td><img src="assets/screenshots/04-topology.png" alt="Routing tree and dead-letter chains"><p align="center"><sub><b>Topology and dead-letter chains</b></sub></p></td>
+</tr>
+<tr>
+<td><img src="assets/screenshots/05-dlq-watchlist.png" alt="Watched queues, alerts and a DLQ with x-death headers"><p align="center"><sub><b>DLQ redrive, watchlist and alerts</b></sub></p></td>
+<td><img src="assets/screenshots/06-mcp-agents.png" alt="MCP tools and an agent conversation"><p align="center"><sub><b>MCP tools for agents</b></sub></p></td>
+</tr>
+</table>
+
+<sub>All screenshots show a fictional demo broker (<code>scripts/demo-broker.mjs</code>).</sub>
+
+## 🚀 Quick start
+
+1. **Install** from the Orca plugin directory, or from a terminal:
+   ```sh
+   orca plugin install slg1119/orca-rabbitmq-visualizer
+   ```
+   Review the permissions Orca shows and approve them.
+2. **No broker yet?** Start one locally:
+   ```sh
+   docker run -d --name rabbitmq -p 5672:5672 -p 15672:15672 rabbitmq:4-management
+   ```
+3. **Open the panel**: click the RabbitMQ item in the status bar, or run **RabbitMQ: Toggle panel** from the command palette (**RabbitMQ: Refresh now** polls at once).
+   Out of the box it connects to `http://localhost:15672` as `guest`.
+4. **Set the password** in the panel's **Connection** section. It is kept in Orca's encrypted secret store; **Clear** restores the default password behavior.
+5. Point it at another broker in **Settings → Plugins → RabbitMQ Visualizer**, or add [broker profiles](#-broker-profiles-and-env-detection).
+
+> A desktop plugin for Orca **1.4.276** or newer. No npm install and no build step.
+
+## 🧭 Using the panel
+
+- **Tabs**: Overview, Connections, Channels, Exchanges, Queues, Topology and Admin. Sort the tables; select a queue or exchange to inspect its properties, rates, consumers and bindings. **Open Management UI** links to the configured management URL.
+- **Auto refresh**: Off, 2, 5, 10, 30 or 60 seconds (default 5) refreshes the active view while the panel is visible. The status bar continues its background polling independently. The selected tab and refresh interval persist across panel sessions.
+- **Header**: the overall level badge, refresh, the broker profile switcher, and the cluster, version and host.
+
+<details>
+<summary><b>Management actions</b>: publish, get, search, templates, purge, delete, add queue, close connection, redrive</summary>
+
+<br>The panel manages queues like the RabbitMQ Management web console.
+
+- **Queue detail → Publish message**: sends through the default exchange (routing key = queue name). Supports delivery mode (persistent), headers (`key=value`, one per line; numbers and `true`/`false` are converted), properties (`content_type`, `correlation_id`, `message_id`, `reply_to`, `expiration`, `priority`, `type`, `app_id`), payload, encoding (string/base64) and repeat (1–100). A JSON `content_type` with a non-JSON payload only warns; payloads over 60 KiB are blocked (Orca's request limit is 64 KiB). Drafts are kept per queue in a memory atom, so auto refresh and hot reload never wipe what you typed.
+- **Queue detail → Get messages**: "Nack message requeue true" (default; messages go back to the queue) or "Ack message requeue false" (removes them; destructive). Each message shows exchange, routing key, redelivered, properties, size and payload (pretty-printed when it is JSON). Auto refresh never calls Get.
+- **Get messages → search and export**: "Filter messages" takes plain text (case-insensitive) or `/regex/i` and matches payloads, headers, properties and routing keys (and the decoded text of base64 payloads), showing "N of M match". An invalid regex only shows an error and filters nothing. "Fetch for search (up to 500)" (requeue mode only) fetches up to 500 at once; requeue sets the redelivered flag and may reorder the queue, and long payloads are cut to fit the 1 MiB answer limit. At most 100 cards are drawn; **Export JSON** saves every matching message with `files.saveAs` (`<queue>-messages.json`).
+- **Publish form → Templates and Recent**: save the current form (headers, properties, payload, encoding, persistent, and for exchanges the routing key) under a name, per target (`queue:<vhost>/<name>`, `exchange:<vhost>/<name>`) or **Global**; picking a template fills the form. The last 20 successful publishes per target are kept (payloads up to 8 KiB): **Load** puts one back in the form, **Resend** sends it again (entries cut at 8 KiB cannot be resent). Both are `persist: 'plugin'` atoms, so they survive reopening the panel.
+- **Queue detail → Danger zone**: Purge messages, Delete queue (if-empty / if-unused). Two-step confirm: the first press only shows a "Confirm …" button, which disarms after 10 seconds or when you navigate away. After a delete the panel returns to the list.
+- **Exchange detail**: the same Publish form, with a routing key field.
+- **Queues tab → Add queue**: vhost, name, durable, auto-delete and arguments (`key=value`).
+- **Connections tab**: select a row to get a two-step **Close connection** button.
+- **Queue detail → Redrive messages** (DLQ reprocessing): moves messages from this queue (usually a DLQ) back to its source. When expanded it picks the queue in the same vhost whose `arguments['x-dead-letter-routing-key']` names this queue, else the name without the DLQ suffix (`.dlq`, `-dlq`, `.dead`, `.dlx` …); the select lets you change it. Count is `all` (until empty, at most 10,000 per run) or 1–10,000. **Remove x-death headers** (on by default) strips `x-death`, `x-first-death-*` and `x-last-death-*`. Runs after a two-step confirm ("Confirm move N messages to &lt;target&gt;").
+  - With the shovel plugin enabled (`GET /api/shovels` answers 200) and x-death removal off, a temporary dynamic shovel (`src-delete-after` = the count or `queue-length`, `ack-mode: on-confirm`) moves the messages inside the broker, and its parameter is removed afterwards. The moved count comes from queue statistics, which may lag slightly. A shovel cannot change headers, so with x-death removal on the method below is used.
+  - Otherwise: `get` in batches of 50 (ack, payload not truncated), then republish to the target through the default exchange, keeping properties, headers and payload encoding. If a publish fails or is unroutable, the rest of the fetched messages go back to the source queue (at its tail), and the run stops and reports the counts.
+
+**Read-only mode** (`readOnly`) hides every control above, and the worker also refuses `rmq.publish`, `rmq.peek`, `rmq.purge`, `rmq.deleteQueue`, `rmq.declareQueue`, `rmq.closeConnection`, `rmq.redrive` and `rmq.searchFetch` with `not_permitted`. API errors map to `invalid_params` (400/404), `not_permitted` (401/403) and `action_failed` (anything else), shown next to the control.
+</details>
+
+<details>
+<summary><b>Watchlist, notifications and trends</b></summary>
+
+<br>Only read requests go to the broker. The watchlist and trend history live in the plugin's own storage (`storage:own`).
+
+- **Watched queues** (top of Overview): pick a queue in "Watch a queue" and press **Watch**. Each row shows ready / unacked / consumers, a level badge, a one-hour mini sparkline and a remove button; **Thresholds** sets per-queue Warn at / Critical at values (on the Threshold metric setting; empty or 0 is off). Per-queue thresholds and "queue not found" feed the overall level and Alerts. Queues outside the top 300 or the queue regex are still found; queues outside the Virtual host setting show "outside vhost".
+- **Status bar**: with watched queues it shows them first, like `orders 120 · payments 3 · DLQ 1.5k` (`+N more` past 48 characters), and the tooltip starts with R (ready) / U (unacked) / C (consumers) for each. An empty list restores the default text.
+- **Desktop notifications** (`notifications:show`), each switchable in settings: `notifyLevel` when the overall level rises to Critical and when it later recovers to OK, `notifyDlq` when the total of dead-lettered messages grows, `notifyWatch` when a watched queue loses all consumers or crosses its own threshold. A condition must hold for 2 consecutive polls, at most one notification per (kind, queue) every 5 minutes, and the first poll after start only records a baseline.
+- **Trends** (Overview): over 5 minutes, 1 hour or 24 hours (the choice persists), sparklines (up to 60 cells) for messages, ready, unacked, publish rate and deliver rate, with the current value, min/max and the change since the start of the range (▲/▼; a growing backlog is shown in the warning color). The worker stores history under the `history` key, so it survives restarts: the last hour at 5 s resolution (up to 720 points), then one point per minute up to 24 hours (up to 1,380), 2,100 points in total. Watched queues keep 30 s resolution for the last hour, then 1 minute, up to 1,500 points per queue. History is saved at most once a minute.
+</details>
+
+<details>
+<summary><b>Topology and Admin</b> (read only)</summary>
+
+<br>Both tabs only read (GET) from the broker. Create, edit and delete in the RabbitMQ Management UI.
+
+- **Topology** (`rmq.topology`, from `/api/exchanges`, `/api/bindings` and `/api/queues?columns=name,vhost,arguments,messages,consumers`; only the configured vhost when one is set). Pick a view with the radio buttons; the choice persists.
+  - **Routing tree**: exchange → routing key → destination queue or exchange, with message and consumer counts on queues. The default exchange shows as "(AMQP default)"; its implicit per-queue bindings expand only with **Show default exchange**.
+  - **Dead-letter chains**: only queues with a DLX. Queue → `x-dead-letter-exchange` (`''` is the default exchange) + `x-dead-letter-routing-key` (else the original routing key) → the DLQ that actually receives, and the next hop when that DLQ dead-letters again. Direct, fanout and topic routing are resolved from bindings; cases that cannot be decided (headers exchanges and others) show "if the key matches". A chain back to the same queue ends with "cycle", and one into a missing exchange or queue warns "dead letters are dropped". DLQs holding messages get a ⚠ icon and a warning callout at the top with name and count badges.
+  - **Filter** narrows by exchange, routing key or queue name and expands everything left. The tree draws at most 1,500 items.
+  - Press Enter on a queue or exchange (or select it and press "Open …") to go to its detail view.
+- **Admin** (`rmq.admin { section }`): Vhosts (messages, ready, unacked, tracing, default queue type), Users (name and tags only: password hashes are excluded in the request with `columns=name,tags` and the worker copies only chosen fields, so they never leave), Permissions (configure/write/read regexes), Policies (pattern, apply-to, priority, compact JSON definition), Feature flags (state, stability) and Node info (RabbitMQ/Erlang versions, uptime, enabled plugins). When a 401/403 comes back because the user lacks the `administrator` tag (`policymaker` for policies), an explanatory callout replaces the error.
+</details>
+
+## 🔀 Broker profiles and .env detection
+
+Save several brokers (local, staging, production …) as profiles and switch with the **Broker profile** select at the top of the panel.
+
+- **Storage**: profiles live in plugin storage under `profiles` (`{ id, name, url, username, vhost, readOnly, tone? }[]`), the chosen one under `activeProfile`, passwords in secrets as `password:<id>`. With no profiles, the settings and the `password` secret are the implicit "Default" profile, exactly as before (no migration).
+- **Scope**: the active profile's url, username, vhost and readOnly override the settings. The status bar, panel, management actions and MCP server share one connection function (`loadConnection`), so they all switch together, and switching polls at once.
+- **Per-profile data**: trend history and watchlist are kept per profile (`history:<id>`, `watchlist:<id>`; Default keeps the original `history` and `watchlist` keys). Deleting a profile also deletes its password and history.
+- **Status bar**: for a profile other than Default the text gets a prefix like `[Local copy] 11.3k msgs`, and the tooltip's first line shows the profile name and URL. Color and icon are unchanged.
+- **Profiles section** (collapsible, bottom of the panel): list, Add / Edit / Delete (two-step confirm) and Test connection (`GET /api/overview` → cluster name and version, or the error). New profiles whose name or URL contains the word `prod`, `production`, `prd` or `live` start **read-only**; you can turn it off, but a warning stays. Leaving the password empty while editing keeps the stored one. Passwords never appear in panel answers or logs (only `hasPassword`).
+- **Workspace .env detection** (`autoDetectEnv`, on by default, `workspace:read`): on `workspace.changed` and at start, the focused workspace is looked up with `workspace.list`. Only when its `hostId` is `local`/null and it is not a WSL path (`\\wsl.localhost\` …) are the root `.env`, `.env.local` and `.env.development` read (for each variable the first file wins; up to 256 KiB per file). Recognized variables: `RABBITMQ_MANAGEMENT_URL`, `RABBITMQ_URL`, `AMQP_URL`, `CLOUDAMQP_URL`, and `RABBITMQ_HOST` / `RABBITMQ_PORT` / `RABBITMQ_USER` (`_USERNAME`) / `RABBITMQ_PASS` (`_PASSWORD`) / `RABBITMQ_VHOST`. `amqp://user:pass@host:5672/vhost` becomes the management URL `http://host:15672`, and `amqps` or port 5671 becomes `https://host:15671`; `RABBITMQ_MANAGEMENT_URL` wins when present. URL-encoded user, password and vhost (`%2F` = `/`) are decoded.
+  - A match becomes an unsaved profile `Workspace: <workspace name>`, active automatically while that workspace is focused, with its password in worker memory only. The header shows a **Detected from .env** badge and a **Save as profile** button (which stores the password in secrets too).
+  - Turning on **Pin profile** (storage `pinnedProfile`), or choosing a saved profile or Default in the select, makes your choice win over detection. Choosing the detected profile in the select unpins.
+
+## ⚙️ Configuration
+
+Open **Settings → Plugins → RabbitMQ Visualizer**. Zero disables a threshold. The default is the local development broker; use HTTPS for remote connections. The password is set in the panel's Connection section (or per profile), never in settings.
+
+| Key | Setting | Default | Description |
+| --- | --- | --- | --- |
+| `url` | Management URL | `http://localhost:15672` | RabbitMQ Management API base URL. |
+| `username` | Username | `guest` | Management API username. |
+| `vhost` | Virtual host | *(empty)* | Empty monitors all virtual hosts. |
+| `queueFilter` | Queue regex | *(empty)* | Optional queue name regular expression. |
+| `dlqPattern` | Dead-letter regex | `(\.dlq\|\.dead\|[-_.]dlx\|[-_]dlq)$` | Regular expression identifying dead-letter queues. |
+| `pollSeconds` | Poll interval (seconds) | `5` | Seconds between refreshes, 2–300. |
+| `metric` | Threshold metric | `messages` | Message count used for alerts: `messages`, `ready` or `unacked`. |
+| `warnAt` | Warning threshold | `1000` | Warning count; zero disables. |
+| `dangerAt` | Danger threshold | `10000` | Danger count; zero disables. |
+| `warnOnDlq` | Warn on dead letters | `true` | Warn when a dead-letter queue has messages. |
+| `warnOnStalled` | Warn on stalled queues | `false` | Warn when a nonempty queue has no consumers. |
+| `readOnly` | Read-only mode | `false` | Hide and refuse publish, get, purge, delete and close actions. |
+| `autoDetectEnv` | Detect broker from workspace .env | `true` | Read `RABBITMQ_URL`, `AMQP_URL` and similar from the focused local workspace's `.env`, `.env.local` and `.env.development`, and use that broker while the workspace is focused (unless a profile is pinned). |
+| `notifyLevel` | Notify on critical / recovery | `true` | Desktop notification when the overall level rises to critical, and when it recovers to OK afterwards. |
+| `notifyDlq` | Notify on new dead letters | `true` | Desktop notification when the total number of dead-lettered messages grows. |
+| `notifyWatch` | Notify on watched queues | `true` | Desktop notification when a watched queue loses all consumers or crosses its own threshold. |
+| `mcpAllowWrites` | Let agents publish and redrive through the MCP server | `false` | When off, the rabbitmq MCP server refuses `rabbitmq_publish` and `rabbitmq_redrive_dlq`. Read-only mode refuses them too. |
+
+## 🤖 MCP for agents
+
+While the plugin is enabled, its worker serves an MCP server (Streamable HTTP, JSON responses only) at **`http://127.0.0.1:15690/mcp`** and registers it with Orca as `rabbitmq` through the manifest's `contributes.mcpServers`. Agents Orca starts can then query and operate your local RabbitMQ with its tools.
+
+**Enable it**: Settings → MCP servers → **From plugins** → `rabbitmq`, then choose the agents and workspaces (new workspaces have it on by default). `orca mcp list` shows whether it is registered.
+
+| Tool | Access | What it does |
+| --- | --- | --- |
+| `rabbitmq_overview` | read | Status summary: level and reasons, totals and rates, node alarms, DLQs holding messages, queues without consumers, the 10 largest queues and watched queues. Follows the vhost and queue-regex settings. |
+| `rabbitmq_list_queues` | read | `{ filter?, vhost?, nonEmptyOnly?, limit? (1–500, default 50) }`: queues, largest first. |
+| `rabbitmq_get_queue` | read | `{ vhost?, name }`: details, consumers and bindings. |
+| `rabbitmq_peek_messages` | read | `{ vhost?, queue, count? (1–50, default 5) }`: requeue mode only (nothing is removed, but messages are marked redelivered and may be reordered); payloads shown up to 4 KiB. |
+| `rabbitmq_publish` | **write** · opt-in | `{ vhost?, queue? \| exchange? + routing_key?, payload, content_type?, headers?, properties?, persistent? }` |
+| `rabbitmq_redrive_dlq` | **write** · opt-in | `{ vhost?, from, to?, count? (number or "all", default "all"), strip_x_death? (default true) }`: without `to` it finds the source queue like the panel does, and uses the panel's redrive logic. |
+
+Omitting `vhost` uses the vhost setting, or `/` when that is empty (`list_queues` covers every vhost).
+
+- **Writes are opt-in**: while **Let agents publish and redrive through the MCP server** (`mcpAllowWrites`) is off, the default, publish and redrive are refused. **Read-only mode** refuses publish, redrive and peek. Refusals and errors come back as readable `isError: true` tool results, not JSON-RPC errors.
+- **Security**: binds to `127.0.0.1` only. A `Host` other than `127.0.0.1:15690` / `localhost:15690`, or an `Origin` header other than `http://127.0.0.1:15690` / `http://localhost:15690`, gets 403 (DNS-rebinding protection). Request bodies are capped at 1 MiB. **There is no authentication**, so any other local process on this machine can call it.
+- **Port**: the manifest URL must be fixed, so it is `15690`. If the port is busy the worker retries for a few seconds and then logs it; the status bar and panel keep working, only the agent tools are missing.
+
+```sh
+curl -s http://127.0.0.1:15690/mcp -H 'content-type: application/json' \
+  -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"rabbitmq_list_queues","arguments":{"nonEmptyOnly":true,"limit":5}}}'
+```
+
+## 🛡️ Safety and permissions
+
+| Orca permission | Used for |
+| --- | --- |
+| `trusted-worker` (execution) | A Node.js worker on the Orca host polls the Management API and serves the MCP server on loopback. |
+| `settings:own` | Reading the plugin's own settings (URL, user, thresholds, switches). |
+| `secrets:own` | Broker passwords (`password`, `password:<id>`) in Orca's encrypted secret file. |
+| `storage:own` | Watchlists, trend history, saved profiles and the active profile. |
+| `notifications:show` | Desktop alerts for critical levels, new dead letters and watched queues. |
+| `workspace:read` | Finding the focused local workspace so its `.env` can be read for broker detection. |
+
+- **Read-only mode** hides every change control, and the worker refuses those requests too, so a hidden button is never the only guard.
+- **Production-looking profiles** (`prod`, `production`, `prd`, `live`) start read-only.
+- **Passwords** are stored in Orca's encrypted secrets and are never shown in the panel, returned by requests or logged. Passwords detected in `.env` stay in worker memory unless you save the profile.
+- **Changes only happen when you act**: auto refresh never calls Get, and every destructive action needs a two-step confirm.
+
+## 🧩 How it works
+
+```mermaid
+flowchart LR
+  subgraph Orca
+    SB["Status bar item"]
+    P["RabbitMQ panel"]
+    A["Agents"]
+  end
+  subgraph W["Plugin worker (Node.js)"]
+    POLL["Poller and request handlers<br/>snapshot · trends · alerts"]
+    MCP["MCP server<br/>127.0.0.1:15690/mcp"]
+  end
+  RMQ[("RabbitMQ<br/>Management API")]
+  POLL -- "status bar updates" --> SB
+  P <-- "plugin.request / rmq.updated" --> POLL
+  A -- "tools/call" --> MCP
+  MCP --> POLL
+  POLL <-- "HTTP" --> RMQ
+```
+
+The worker polls the Management API, builds one snapshot (levels, DLQs, watched queues, trends), updates the status bar and posts the snapshot to the panel. The panel asks the worker for details, lists, topology, admin data and actions with `plugin.request`. The MCP server runs in the same worker and shares its connection and safety checks.
+
+## 🛠️ Development
+
+No npm dependencies and no build step: Orca loads the TypeScript sources directly.
+
+```sh
+orca plugin dev watch .                   # load this folder with hot reload
+orca plugin types .                       # refresh the API type stubs
+npx -y -p typescript tsc -p . --noEmit    # type-check
+orca plugin validate .                    # manifest and store media
+orca plugin test .                        # unit and panel tests
+orca plugin check .                       # render every panel check scenario
+```
+
+**Store media**: `scripts/shoot-showcase.sh` captures the `showcase-*` check scenarios against the fictional `scripts/demo-broker.mjs` (macOS; it hides Orca's window for the batch and always restores it), and `scripts/render-media.sh` composes `assets/icon.png`, `assets/cover.png` and `assets/screenshots/*.png` from the HTML in `assets/src` with headless Chrome.
+
+<details>
+<summary><b>Calling worker requests from the CLI</b> (use test queues only)</summary>
 
 ```sh
 orca plugin dev request . rmq.declareQueue --data '{"vhost":"/","name":"orca-plugin-smoke-test","durable":false,"autoDelete":false}'
@@ -32,92 +278,84 @@ orca plugin dev request . rmq.purge --data '{"vhost":"/","queue":"orca-plugin-sm
 orca plugin dev request . rmq.deleteQueue --data '{"vhost":"/","queue":"orca-plugin-smoke-test"}'
 orca plugin dev request . rmq.redriveTargets --data '{"vhost":"/","queue":"orca-smoke-dlq"}'
 orca plugin dev request . rmq.redrive --data '{"vhost":"/","from":"orca-smoke-dlq","to":"orca-smoke-src","count":3,"stripXDeath":true}'
-```
 
-## 감시 큐, 알림, 추세 (Watchlist, notifications, trends)
-
-브로커에는 읽기 요청만 보냅니다. 감시 목록과 추세 기록은 플러그인 자체 저장소(`storage:own`)에 보관합니다.
-
-- **Watched queues** (Overview 맨 위): "Watch a queue"에서 큐를 고르고 **Watch**를 누르면 고정됩니다. 행마다 ready / unacked / consumers, 레벨 배지, 최근 1시간 미니 스파크라인, 삭제 버튼이 있고, **Thresholds**를 펼치면 큐별 Warn at / Critical at 값을 넣을 수 있습니다(기준 지표는 설정의 Threshold metric이고, 비우거나 0이면 꺼짐). 큐별 임계값과 "queue not found"는 전체 레벨과 Alerts에도 반영됩니다. 상위 300개 목록이나 Queue regex에 걸리지 않는 큐도 찾지만, Virtual host 설정 밖의 큐는 "outside vhost"로 표시됩니다.
-- **상태 표시줄**: 감시 큐가 있으면 `orders 120 · payments 3 · DLQ 1.5k`처럼 감시 큐를 먼저 보여줍니다(48자를 넘으면 `+N more`). 툴팁 맨 위에는 감시 큐마다 R(ready) / U(unacked) / C(consumers)가 나옵니다. 목록이 비어 있으면 원래 표시로 돌아갑니다.
-- **데스크톱 알림** (`notifications:show`): 설정에서 각각 끌 수 있습니다. `notifyLevel`은 전체 레벨이 Critical로 오를 때와 그 뒤 OK로 회복될 때, `notifyDlq`는 DLQ 메시지 합계가 늘었을 때, `notifyWatch`는 감시 큐의 consumer가 0이 되거나 자기 임계값을 넘었을 때 알립니다. 조건이 연속 2회 폴링 동안 유지되어야 하고, (종류, 큐)마다 5분에 한 번까지만 보냅니다. 시작 직후 첫 폴링은 기준값만 기록합니다.
-- **Trends** (Overview): 5분 / 1시간 / 24시간 범위(선택값 유지)로 messages, ready, unacked, publish rate, deliver rate의 스파크라인(최대 60칸), 현재값, 최소/최대, 범위 시작 대비 변화량(▲/▼, backlog가 늘면 경고색)을 보여줍니다. 워커가 기록을 `history` 키에 저장하므로 재시작해도 유지됩니다. 최근 1시간은 5초 간격(최대 720점), 그 이전은 24시간까지 1분에 1점(최대 1,380점)이며 합계 2,100점이 상한입니다. 감시 큐별 기록은 최근 1시간 30초 간격, 그 이전은 1분 간격으로 큐당 1,500점까지입니다. 기록은 최대 1분마다 저장합니다.
-
-감시 목록은 CLI로도 읽고 바꿀 수 있습니다(플러그인 저장소만 바뀌고 브로커는 건드리지 않습니다):
-
-```sh
+# Watchlist (changes plugin storage only, never the broker)
 orca plugin dev request . rmq.watchlist
 orca plugin dev request . rmq.watchlist --data '{"entries":[{"vhost":"/","name":"orders","warnAt":1000,"dangerAt":5000}]}'
-orca plugin dev request . rmq.refresh --json   # 응답의 watched, trends 확인
+orca plugin dev request . rmq.refresh --json   # check watched and trends in the answer
 orca plugin dev request . rmq.watchlist --data '{"entries":[]}'
-```
 
-## 에이전트용 MCP 서버 (MCP server for agents)
-
-플러그인이 켜져 있는 동안 워커가 `http://127.0.0.1:15690/mcp`에 MCP 서버(Streamable HTTP, JSON 응답 전용)를 띄우고, 매니페스트의 `contributes.mcpServers`로 Orca에 `rabbitmq`라는 이름으로 등록합니다. Orca가 띄우는 에이전트가 이 서버의 도구로 로컬 RabbitMQ를 조회하고 다룰 수 있습니다.
-
-- **켜는 법**: Settings → MCP servers → **From plugins** → `rabbitmq`에서 쓸 에이전트와 워크스페이스를 고릅니다. 새 워크스페이스에는 기본으로 켜져 있습니다. `orca mcp list`로 등록 여부를 확인할 수 있습니다.
-- **포트**: 매니페스트 URL은 고정이어야 해서 `15690`을 씁니다. `127.0.0.1`에만 바인딩합니다. 포트가 사용 중이면 몇 초 재시도한 뒤 플러그인 로그에 남기고, 상태 표시줄과 패널은 그대로 동작합니다(이때 에이전트 도구만 없음).
-- **보안**: `Host`가 `127.0.0.1:15690`/`localhost:15690`이 아니거나, `Origin` 헤더가 있는데 `http://127.0.0.1:15690`/`http://localhost:15690`이 아니면 403(DNS rebinding 방지). 요청 본문은 1 MiB까지만 받습니다. 인증은 없으므로 이 머신의 다른 로컬 프로세스도 호출할 수 있습니다.
-- **도구**:
-  - `rabbitmq_overview`: 상태 요약(레벨·사유, 합계·속도, 노드 알람, 메시지가 있는 DLQ, consumer 없는 큐, 큰 큐 10개, 감시 큐). 설정의 vhost·큐 정규식 필터를 따릅니다.
-  - `rabbitmq_list_queues` `{ filter?, vhost?, nonEmptyOnly?, limit? (1–500, 기본 50) }`: 큰 큐 순으로 반환합니다.
-  - `rabbitmq_get_queue` `{ vhost?, name }`: 상세, consumers, bindings.
-  - `rabbitmq_peek_messages` `{ vhost?, queue, count? (1–50, 기본 5) }`: requeue 모드 전용입니다(지우지 않지만 redelivered 표시가 붙고 순서가 바뀔 수 있음). payload는 4 KiB까지만 보여줍니다.
-  - `rabbitmq_publish` `{ vhost?, queue? | exchange?+routing_key?, payload, content_type?, headers?, properties?, persistent? }`
-  - `rabbitmq_redrive_dlq` `{ vhost?, from, to?, count? (숫자 또는 "all", 기본 "all"), strip_x_death? (기본 true) }`: `to`가 없으면 패널처럼 원래 큐를 자동으로 찾습니다. 패널의 Redrive와 같은 로직을 씁니다.
-  - `vhost`를 생략하면 설정의 vhost를, 그것도 비어 있으면 `/`를 씁니다(`list_queues`는 전체 vhost).
-- **쓰기 제한**: **Read-only mode**(`readOnly`)가 켜져 있으면 publish, redrive, peek를 거부합니다. **Let agents publish and redrive through the MCP server**(`mcpAllowWrites`, 기본 꺼짐)를 끄면 publish와 redrive만 거부합니다. 거부와 오류는 JSON-RPC 오류가 아니라 `isError: true` 도구 결과(읽을 수 있는 메시지)로 돌아갑니다.
-
-```sh
-curl -s http://127.0.0.1:15690/mcp -H 'content-type: application/json' \
-  -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"rabbitmq_list_queues","arguments":{"nonEmptyOnly":true,"limit":5}}}'
-```
-
-## 토폴로지와 Admin 탭 (Topology, Admin — 읽기 전용)
-
-두 탭 모두 브로커에서 읽기만 합니다(GET). 만들기·수정·삭제는 RabbitMQ Management UI에서 하세요.
-
-- **Topology 탭** (`rmq.topology`, `/api/exchanges`·`/api/bindings`·`/api/queues?columns=name,vhost,arguments,messages,consumers`; 설정의 vhost가 있으면 그 vhost만): 상단 라디오로 두 보기를 고르고, 선택은 저장됩니다.
-  - **Routing tree**: exchange → routing key → 목적지 큐/exchange. 큐에는 메시지 수·consumer 수가 붙습니다. 기본 exchange는 "(AMQP default)"로 보이며, 큐마다 생기는 암묵적 바인딩은 "Show default exchange" 스위치를 켜야 펼쳐집니다.
-  - **Dead-letter chains**: DLX가 있는 큐만 보입니다. 큐 → `x-dead-letter-exchange`(''은 기본 exchange) + `x-dead-letter-routing-key`(없으면 원래 routing key) → 실제로 받는 DLQ, DLQ가 또 dead-letter하면 다음 단계까지. direct/fanout/topic은 바인딩으로 계산하고, headers 등 판단할 수 없는 경우는 "if the key matches"로 표시합니다. 같은 큐로 돌아오면 "cycle"로 끝내고, 없는 exchange/큐로 가면 "dead letters are dropped"로 경고합니다. 메시지가 쌓인 DLQ는 ⚠ 아이콘과 상단 경고 Callout(이름·건수 Badge)으로 강조됩니다.
-  - Filter 입력은 exchange·routing key·큐 이름으로 좁히고 남은 항목을 모두 펼칩니다. 트리는 최대 1500개 항목까지 그립니다.
-  - 큐/exchange 항목에서 Enter(또는 선택 후 "Open …" 버튼)를 누르면 기존 큐 상세 / exchange 상세로 이동합니다.
-- **Admin 탭** (`rmq.admin { section }`): Vhosts(메시지·ready·unacked·tracing·기본 큐 타입), Users(이름·태그만 — 비밀번호 해시는 요청 단계에서 `columns=name,tags`로 빼고 워커에서도 필드를 골라 담아 절대 나가지 않습니다), Permissions(configure/write/read 정규식), Policies(pattern·apply-to·priority·definition 압축 JSON), Feature flags(state·stability), Node info(RabbitMQ/Erlang 버전, uptime, 활성 플러그인 목록). 사용자에게 `administrator`(정책은 `policymaker`) 태그가 없어 401/403이 오면 오류 대신 안내 Callout을 보여줍니다.
-
-## 브로커 프로필과 워크스페이스 .env 감지 (Broker profiles, .env detection)
-
-여러 브로커(로컬, 스테이징, 운영 …)를 프로필로 저장해 패널 상단의 **Broker profile** Select로 바꿉니다.
-
-- **저장 위치**: 프로필 목록은 플러그인 저장소 `profiles`(`{ id, name, url, username, vhost, readOnly, tone? }[]`), 선택한 프로필은 `activeProfile`, 비밀번호는 secrets `password:<id>`에 둡니다. 프로필이 하나도 없으면 예전과 똑같이 설정값과 secret `password`가 암묵적 "Default" 프로필입니다(마이그레이션 없음).
-- **적용 범위**: 활성 프로필의 url/username/vhost/readOnly가 설정값을 덮어씁니다. 상태 표시줄, 패널, 관리 기능, MCP 서버가 모두 같은 연결 함수(`loadConnection`)를 쓰므로 함께 바뀝니다. 바꾸면 즉시 폴링합니다.
-- **프로필별 데이터**: 추세 기록과 감시 목록은 프로필마다 따로 둡니다(`history:<id>`, `watchlist:<id>`; Default는 기존 `history`, `watchlist` 키 그대로). 프로필을 지우면 그 비밀번호와 기록도 지웁니다.
-- **상태 표시줄**: Default가 아니면 `[Local copy] 11.3k msgs`처럼 앞에 프로필 이름이 붙고, 툴팁 첫 줄에 프로필 이름과 URL이 나옵니다. 색과 아이콘은 그대로입니다.
-- **Profiles 섹션** (패널 아래쪽 Collapsible): 목록, Add/Edit/Delete(두 단계 확인), Test connection(`GET /api/overview` → 클러스터 이름·버전 또는 오류). 이름이나 URL에 `prod`, `production`, `prd`, `live`가 단어로 들어가면 새 프로필의 Read-only가 기본으로 켜집니다. 끌 수는 있지만 경고 문구가 남습니다. 편집할 때 비밀번호 칸을 비워 두면 저장된 비밀번호를 유지합니다. 비밀번호는 패널 응답이나 로그에 나오지 않습니다(`hasPassword`만 전달).
-- **워크스페이스 .env 자동 감지** (설정 `autoDetectEnv`, 기본 켜짐, `workspace:read` 권한): `workspace.changed` 이벤트를 받을 때와 시작할 때 포커스된 워크스페이스를 `workspace.list`에서 찾습니다. `hostId`가 `local`/null이고 WSL 경로(`\\wsl.localhost\` 등)가 아닐 때만 루트의 `.env`, `.env.local`, `.env.development`를 읽습니다(변수마다 먼저 나온 파일이 우선, 파일당 256 KiB까지). 인식하는 변수는 `RABBITMQ_MANAGEMENT_URL`, `RABBITMQ_URL`, `AMQP_URL`, `CLOUDAMQP_URL`, `RABBITMQ_HOST`/`RABBITMQ_PORT`/`RABBITMQ_USER`(`_USERNAME`)/`RABBITMQ_PASS`(`_PASSWORD`)/`RABBITMQ_VHOST`입니다. `amqp://user:pass@host:5672/vhost`는 관리 URL `http://host:15672`로, `amqps`나 5671은 `https://host:15671`로 바꿉니다. `RABBITMQ_MANAGEMENT_URL`이 있으면 그 URL이 우선합니다. 사용자·비밀번호·vhost의 URL 인코딩(`%2F` = `/`)을 풉니다.
-  - 찾으면 저장하지 않는 임시 프로필 `Workspace: <워크스페이스 이름>`이 되어, 그 워크스페이스가 포커스된 동안 자동으로 활성화됩니다. 비밀번호는 워커 메모리에만 있습니다. 헤더에 **Detected from .env** 배지와 **Save as profile** 버튼(비밀번호까지 secrets에 저장)이 나옵니다.
-  - **Pin profile** 스위치(저장소 `pinnedProfile`)를 켜거나 Select에서 저장된 프로필이나 Default를 직접 고르면 감지된 프로필보다 선택한 프로필이 우선합니다. Select에서 감지된 프로필을 고르면 고정이 풀립니다.
-
-```sh
+# Profiles
 orca plugin dev request . rmq.profiles.save --data '{"name":"Local copy","url":"http://localhost:15672","username":"guest","vhost":"","readOnly":false,"password":"guest"}'
 orca plugin dev request . rmq.testProfile --data '{"id":"local-copy"}'
 orca plugin dev request . rmq.profiles.activate --data '{"id":"local-copy"}'
 orca plugin dev request . rmq.profiles.list
-orca plugin dev request . rmq.profiles.delete --data '{"id":"local-copy"}'   # 활성 프로필이면 Default로 돌아감
+orca plugin dev request . rmq.profiles.delete --data '{"id":"local-copy"}'   # falls back to Default if it was active
 ```
+</details>
 
-## Configuration
+<details>
+<summary><b>Project layout</b></summary>
 
-Open Settings → Plugins → RabbitMQ Visualizer to change the management URL, username, vhost, queue and DLQ regular expressions, polling interval, alert thresholds, notification switches and read-only mode. Zero disables a threshold. The default is the local development broker; use HTTPS for remote connections. Set the password in the panel's Connection section; it is kept in Orca's encrypted secret store. Clear restores the default password behavior.
-
-## Development
-
-No npm dependencies or build are required.
-
-```sh
-orca plugin types .
-npx -y -p typescript tsc -p . --noEmit
-orca plugin validate .
-orca plugin test .
-orca plugin check .
+```text
+orca-plugin.json       manifest: panel, commands, status bar, settings, MCP server, store media
+src/worker.ts          polling, status bar, notifications, request routing
+src/handlers/          management actions, redrive, topology, admin, profiles
+src/panel.tsx          the sidebar panel; src/ui/ holds its sections
+src/model.ts           snapshot, levels and status bar text (shared by worker and panel)
+src/client.ts          Management API client
+src/mcp/               MCP server, router and tools
+src/profiles.ts        broker profiles; src/env-detect.ts  .env detection
+src/topology-model.ts  routing tree and dead-letter chains
+src/panel.check.ts     check scenarios; src/showcase.ts  store-media scenarios
+scripts/               demo broker, shot and render scripts
+assets/                icon, cover, screenshots; assets/src/ holds their sources
 ```
+</details>
+
+## 🩺 Troubleshooting
+
+<details>
+<summary><b>"Authentication failed (401)"</b></summary>
+
+The username or password is wrong. Set the password in the panel's **Connection** section (or edit the profile) and check the username in settings. RabbitMQ's stock `guest` user can only log in from localhost.
+</details>
+
+<details>
+<summary><b>403, or Admin shows "Not available for this user"</b></summary>
+
+The user is missing a RabbitMQ tag. Monitoring data needs `monitoring` (or `administrator`); the Admin sections need `administrator`, and Policies also accepts `policymaker`. Add the tag in the Management UI or use another user.
+</details>
+
+<details>
+<summary><b>The status bar says "RabbitMQ down"</b></summary>
+
+The Management API did not answer. Hover the item for the error. Check that the URL points at the management port (`15672`, not AMQP's `5672`), that the `rabbitmq_management` plugin is enabled, and that the host is reachable. Requests time out after 4 seconds.
+</details>
+
+<details>
+<summary><b>Agents have no rabbitmq tools / port 15690 is busy</b></summary>
+
+Enable the server under Settings → MCP servers → From plugins and check `orca mcp list`. If another process holds `15690`, the worker logs it after a few retries (`orca plugin logs`); free the port and reload the plugin. The status bar and panel work either way.
+</details>
+
+<details>
+<summary><b>.env detection does nothing (WSL, SSH, remote workspaces)</b></summary>
+
+Detection only reads local workspaces: not WSL paths (`\\wsl.localhost\…`) and not SSH or other remote hosts. Save a profile by hand for those. Also check that `autoDetectEnv` is on and no profile is pinned.
+</details>
+
+## 🗺️ Roadmap
+
+- Shovel and federation status
+- Per-queue rate charts in queue details
+- Stream queue offsets and consumers
+- Localized panel text
+
+Ideas and bug reports are welcome in [issues](https://github.com/slg1119/orca-rabbitmq-visualizer/issues).
+
+## 📄 License
+
+[MIT](LICENSE) © 2026 slg1119. Not affiliated with or endorsed by the RabbitMQ project or Broadcom.
+
+<div align="right"><a href="#top">↑ Back to top</a></div>

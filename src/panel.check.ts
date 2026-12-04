@@ -1,6 +1,7 @@
 import { defineCheck } from 'orca/testing'
 import { loading, healthy, warning, down, jobsDetail, connections } from './fixtures'
 import { topology, adminUsers, adminDenied } from './fixtures-topology'
+import { showcase } from './showcase'
 export default defineCheck({
   loading: {requests:{'rmq.snapshot':()=>loading}},
   healthy: {requests:{'rmq.snapshot':()=>healthy}},
@@ -12,5 +13,6 @@ export default defineCheck({
   topology: {persisted:{plugin:{activeTab:'topology'}},requests:{'rmq.snapshot':()=>healthy,'rmq.topology':()=>topology}},
   'topology-dlx': {persisted:{plugin:{activeTab:'topology',topologyView:'dlx'}},requests:{'rmq.snapshot':()=>healthy,'rmq.topology':()=>topology}},
   admin: {persisted:{plugin:{activeTab:'admin',adminSection:'users'}},requests:{'rmq.snapshot':()=>healthy,'rmq.admin':()=>adminUsers}},
+  ...showcase,
   'admin-denied': {persisted:{plugin:{activeTab:'admin',adminSection:'policies'}},requests:{'rmq.snapshot':()=>healthy,'rmq.admin':()=>adminDenied}}
 })

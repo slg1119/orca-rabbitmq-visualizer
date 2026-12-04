@@ -3,12 +3,12 @@ import { DEFAULT_CONFIG, emptySnapshot, errorSnapshot, formatCompact, formatRate
 
 import type { ListResult, ListKind, QueueDetail, ExchangeDetail } from './console-model'
 import { QueueDetails, ExchangeDetails } from './ui/details'
-import { readOnly, disarm, disposeActions, QueueActions, PublishForm, AddQueue, CloseConnection } from './ui/actions'
+import { readOnly, disarm, disposeActions, applyCheckSeed, QueueActions, PublishForm, AddQueue, CloseConnection } from './ui/actions'
 import { Overview } from './ui/overview'
 import { setupWatchlist, setWatchlistProfile } from './ui/watchlist'
 import { ProfileHeader, ProfilesSection, setupProfiles } from './ui/profiles'
 import { passwordKey } from './profiles'
-import { TopologyView, loadTopology } from './ui/topology'
+import { TopologyView, loadTopology, expandTopologyOnLoad } from './ui/topology'
 import { AdminView, loadAdmin } from './ui/admin'
 import type { Target } from './topology-model'
 
@@ -150,6 +150,7 @@ export function setup(ctx: PanelContext) {
   ctx.subscriptions.push(settings.onDidChange(() => { void connection().catch(e => set(issue, String(e))) }))
   ctx.subscriptions.push(setupWatchlist())
   ctx.subscriptions.push(setupProfiles())
+  if (applyCheckSeed()?.expandTopology) expandTopologyOnLoad()
   shownProfile = ''
   void connection().catch(e => set(issue, String(e)))
   // A live worker can briefly be restarting during panel setup; retry on the next tick.
