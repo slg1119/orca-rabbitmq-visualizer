@@ -12,7 +12,7 @@
 실시간 상태 표시줄, 사이드바 관리 콘솔, DLQ 재처리, 에이전트용 MCP 서버.</p>
 
 <p>
-<img alt="version 1.1.0" src="https://img.shields.io/badge/version-1.1.0-8b5cff?style=flat-square">
+<img alt="version 1.2.0" src="https://img.shields.io/badge/version-1.2.0-8b5cff?style=flat-square">
 <img alt="license MIT" src="https://img.shields.io/badge/license-MIT-22e1ff?style=flat-square">
 <img alt="Orca 1.4.276 이상" src="https://img.shields.io/badge/Orca-%E2%89%A5%201.4.276-6d4bff?style=flat-square">
 <img alt="MCP ready" src="https://img.shields.io/badge/MCP-ready-ff4fd8?style=flat-square">
