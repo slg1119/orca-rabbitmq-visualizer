@@ -150,6 +150,18 @@ RabbitMQ Visualizer는 브로커를 지금 일하는 곳으로 가져옵니다. 
 - **Admin 탭** (`rmq.admin { section }`): Vhosts(메시지·ready·unacked·tracing·기본 큐 타입), Users(이름·태그만 — 비밀번호 해시는 요청 단계에서 `columns=name,tags`로 빼고 워커에서도 필드를 골라 담아 절대 나가지 않습니다), Permissions(configure/write/read 정규식), Policies(pattern·apply-to·priority·definition 압축 JSON), Feature flags(state·stability), Node info(RabbitMQ/Erlang 버전, uptime, 활성 플러그인 목록). 사용자에게 `administrator`(정책은 `policymaker`) 태그가 없어 401/403이 오면 오류 대신 안내 Callout을 보여줍니다.
 </details>
 
+<details>
+<summary><b>Live tap</b>: 오가는 메시지를 실시간으로 보기</summary>
+
+<br>임시 큐 `orca.tap.*`로 메시지를 복사해서 보여줍니다. 기존 consumer에는 영향이 없습니다. 기본 exchange로 큐에 바로 보낸 메시지는 볼 수 없습니다.
+
+- **위치**: 모든 큐 상세와 exchange 상세 맨 아래의 **Live tap** 섹션. **Start**를 누르면 섹션이 열려 있는 동안 1초마다 가져와 최신 200개를 위에서부터 보여줍니다(시각, exchange → routing key, 크기, redelivered). 행을 고르면 properties와 보기 좋게 정리한 JSON payload가 나옵니다. **Filter feed**는 메시지 검색과 같은 텍스트 또는 `/regex/i`를 받고, **Pause**는 tap을 유지한 채 새 메시지를 **Resume**까지 모아 두며, **Clear**는 목록을 비우고, **Export JSON**은 보이는 메시지를 저장합니다. 배지는 `live · N msgs · dropped M` 형식입니다.
+- **동작 방식**: 워커가 대상 vhost에 `orca.tap.<16진수 8자리>` 큐(classic, non-durable, `x-expires: 60000`, `x-max-length: 1000`, `x-overflow: drop-head`)를 만들고 대상과 같은 바인딩을 건 뒤, Management API get(`ack_requeue_false`)으로 비웁니다. 지우는 건 tap 자신의 복사본뿐입니다. **큐**는 기본 exchange를 뺀 모든 바인딩을 복사합니다(기본 exchange에만 묶인 큐는 거절되며, 그때는 firehose tracing을 켜세요). **exchange**는 입력한 routing key를, 없으면 topic은 `#`, fanout은 전부, direct는 기존 바인딩 키들, headers는 기존 바인딩 인자나 `{"x-match":"any","type":"order"}` 같은 JSON 조건을 씁니다.
+- **정리**: 섹션을 닫거나 상세에서 나가거나 탭을 바꾸면 tap을 멈추고 큐를 지웁니다. 브로커 프로필을 바꾸거나 플러그인을 끌 때도 마찬가지입니다. 10분 동안 poll이 없으면 워커가 멈추고, 그것마저 실패해도 마지막 읽기 60초 뒤 브로커가 큐를 지웁니다. 동시에 최대 3개까지 돌릴 수 있습니다. tap 큐에 1000개 넘게 쌓이면 오래된 것부터 버려지고 "dropped"로 셉니다.
+- **권한**: 큐를 만들고 묶고 읽고 지우므로 vhost에 configure·write·read 권한이 필요하고, **읽기 전용 모드**에서는 꺼집니다(워커가 `rmq.tap.start`를 `not_permitted`로 거절).
+- **에이전트**: MCP 도구 `rabbitmq_tap` `{ vhost?, exchange? | queue?, routing_key?, seconds? (1–30, 기본 10), max_messages? (1–200, 기본 50) }`이 몇 초 동안 tap한 뒤 tap 큐를 지우고 본 메시지를 돌려줍니다(payload는 4 KiB까지). 쓰기로 취급하므로 읽기 전용이거나 `mcpAllowWrites`가 꺼져 있으면 거절됩니다.
+</details>
+
 ## 🔀 브로커 프로필과 워크스페이스 .env 감지
 
 여러 브로커(로컬, 스테이징, 운영 …)를 프로필로 저장해 패널 상단의 **Broker profile** Select로 바꿉니다.

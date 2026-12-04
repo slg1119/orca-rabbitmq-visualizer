@@ -30,9 +30,9 @@ async function withFetch<T>(answer: (url: string, init?: RequestInit) => Respons
   try { return await fn(calls) } finally { globalThis.fetch = original }
 }
 
-test('six tools with schemas and annotations', () => {
+test('seven tools with schemas and annotations', () => {
   const tools = createTools(deps())
-  assert.deepEqual(tools.map(t => t.name), ['rabbitmq_overview', 'rabbitmq_list_queues', 'rabbitmq_get_queue', 'rabbitmq_peek_messages', 'rabbitmq_publish', 'rabbitmq_redrive_dlq'])
+  assert.deepEqual(tools.map(t => t.name), ['rabbitmq_overview', 'rabbitmq_list_queues', 'rabbitmq_get_queue', 'rabbitmq_peek_messages', 'rabbitmq_publish', 'rabbitmq_redrive_dlq', 'rabbitmq_tap'])
   for (const t of tools) assert.equal(t.inputSchema.type, 'object')
   assert.equal(tools[0].annotations?.readOnlyHint, true)
   assert.equal(tools[4].annotations?.readOnlyHint, false)

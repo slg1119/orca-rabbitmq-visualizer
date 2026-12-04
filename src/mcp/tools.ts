@@ -9,6 +9,8 @@ import { MAX_REDRIVE, truncateUtf8, type RedriveCount } from '../message-tools'
 import { toPeek } from '../handlers/index'
 import { redrive, redriveTargets } from '../handlers/redrive'
 import type { Tool } from './router'
+import { clientApi, defaultTapEngine, MAX_TAP_POLL, type TapEngine } from '../tap'
+import type { TapMessage } from '../protocol-tap'
 
 export type ToolDeps = {
   /** Current settings and password (the worker's loadConnection). */
@@ -19,6 +21,9 @@ export type ToolDeps = {
   snapshot: () => Promise<Snapshot>
   /** The mcpAllowWrites setting. */
   allowWrites: () => Promise<boolean>
+  /** Live taps (rabbitmq_tap); defaults to the worker's shared engine. Tests pass their own and a short tick. */
+  taps?: TapEngine
+  tapTickMs?: number
 }
 
 export const PEEK_PAYLOAD_BYTES = 4096
@@ -26,6 +31,7 @@ export const MAX_MCP_PEEK = 50
 export const MAX_LIST = 500
 export const DEFAULT_LIST = 50
 export const MAX_MCP_PUBLISH_BYTES = 512 * 1024
+export const MAX_TAP_SECONDS = 30
 
 const QUEUE_COLUMNS = 'name,vhost,type,durable,auto_delete,messages,messages_ready,messages_unacknowledged,consumers,state,arguments,message_stats'
 
@@ -332,6 +338,71 @@ function tools(deps: ToolDeps): Tool[] {
         const target = to
         const result = await deps.mutate(`Redrive from "${from}" to "${target}"`, (c, p) => redrive(c, p, { vhost, from, to: target, count, stripXDeath }))
         return { vhost, from, to: target, ...result }
+      }
+    },
+    {
+      name: 'rabbitmq_tap',
+      title: 'Watch RabbitMQ messages live',
+      description: `Copies the messages that reach an exchange or a queue for a few seconds (at most ${MAX_TAP_SECONDS}) and returns them, newest last. It binds a temporary queue orca.tap.* the same way as the target, so consumers are not affected; the temporary queue is deleted afterwards. A queue's messages are copied through its exchange bindings: ones published straight to the queue via the default exchange are not seen. For an exchange, routing_key narrows what is copied (default: everything the exchange routes; for a headers exchange a JSON match). Payloads are cut to ${PEEK_PAYLOAD_BYTES / 1024} KiB each. Refused when the plugin's readOnly setting is on or mcpAllowWrites is off.`,
+      inputSchema: {
+        type: 'object',
+        properties: {
+          vhost: vhostProp,
+          exchange: { type: 'string', description: 'Exchange to watch. Give this or queue.' },
+          queue: { type: 'string', description: 'Queue to watch (through its bindings). Give this or exchange.' },
+          routing_key: { type: 'string', description: 'For an exchange: the binding key of the copy, e.g. order.* on a topic exchange.' },
+          seconds: { type: 'integer', minimum: 1, maximum: MAX_TAP_SECONDS, default: 10, description: 'How long to watch.' },
+          max_messages: { type: 'integer', minimum: 1, maximum: MAX_TAP_POLL, default: 50, description: 'Stop early after this many messages.' }
+        },
+        additionalProperties: false
+      },
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+      run: async args => {
+        const exchange = optString(args, 'exchange')
+        const queue = optString(args, 'queue')
+        if ((exchange === undefined) === (queue === undefined)) throw new ToolError('Give either exchange or queue.')
+        if (queue !== undefined && !queue.trim()) throw new ToolError('queue must be a non-empty string.')
+        const routingKey = optString(args, 'routing_key')
+        if (routingKey !== undefined && queue !== undefined) throw new ToolError('routing_key applies to an exchange only; a queue is copied through all its bindings.')
+        const seconds = optInt(args, 'seconds', 1, MAX_TAP_SECONDS) ?? 10
+        const max = optInt(args, 'max_messages', 1, MAX_TAP_POLL) ?? 50
+        await guardWrites(deps, 'Live tap')
+        const { config } = await deps.connection()
+        const vhost = vhostOf(args, config)
+        const engine = deps.taps ?? defaultTapEngine
+        const tick = deps.tapTickMs ?? 1000
+        const target = exchange !== undefined ? { vhost, exchange, ...(routingKey !== undefined ? { routingKey } : {}) } : { vhost, queue: queue as string }
+        return deps.mutate(`Live tap on ${exchange !== undefined ? `exchange "${exchange}"` : `queue "${queue}"`}`, async (c, p) => {
+          const started = await engine.start(target, clientApi(c, p))
+          const got: TapMessage[] = []
+          let dropped = 0, ended = false
+          const deadline = Date.now() + seconds * 1000
+          try {
+            for (;;) {
+              await new Promise(resolve => setTimeout(resolve, Math.max(0, Math.min(tick, deadline - Date.now()))))
+              const r = await engine.poll(started.tapId, Math.min(MAX_TAP_POLL, max - got.length))
+              got.push(...r.messages)
+              dropped += r.dropped
+              if (!r.active) { ended = true; break }
+              if (got.length >= max || Date.now() >= deadline) break
+            }
+          } finally {
+            await engine.stop(started.tapId).catch(() => {})
+          }
+          return {
+            vhost, ...(exchange !== undefined ? { exchange: exchange || '(default)', ...(routingKey !== undefined ? { routing_key: routingKey } : {}) } : { queue }),
+            tapQueue: started.queue, bindingsCopied: started.bindings, seconds, returned: got.length, dropped,
+            ...(ended ? { warning: 'The temporary queue disappeared before the time was up.' } : {}),
+            messages: got.slice(0, max).map(m => {
+              const cut = m.payloadEncoding === 'string' ? truncateUtf8(m.payload, PEEK_PAYLOAD_BYTES) : { text: m.payload, truncated: false }
+              return {
+                at: new Date(m.ts).toISOString(), exchange: m.exchange || '(default)', routingKey: m.routingKey, redelivered: m.redelivered,
+                properties: m.properties, payloadEncoding: m.payloadEncoding, bytes: m.bytes, payload: cut.text,
+                truncated: m.truncated || cut.truncated || m.bytes > PEEK_PAYLOAD_BYTES
+              }
+            })
+          }
+        })
       }
     }
   ]

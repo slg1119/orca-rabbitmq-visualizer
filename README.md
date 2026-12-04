@@ -150,6 +150,18 @@ Your coding agents get the same view through a local MCP server, with writes off
 - **Admin** (`rmq.admin { section }`): Vhosts (messages, ready, unacked, tracing, default queue type), Users (name and tags only: password hashes are excluded in the request with `columns=name,tags` and the worker copies only chosen fields, so they never leave), Permissions (configure/write/read regexes), Policies (pattern, apply-to, priority, compact JSON definition), Feature flags (state, stability) and Node info (RabbitMQ/Erlang versions, uptime, enabled plugins). When a 401/403 comes back because the user lacks the `administrator` tag (`policymaker` for policies), an explanatory callout replaces the error.
 </details>
 
+<details>
+<summary><b>Live tap</b>: watch messages as they arrive</summary>
+
+<br>Copies messages through a temporary queue `orca.tap.*` — consumers are not affected. Not available for messages sent straight to a queue via the default exchange.
+
+- **Where**: a **Live tap** section at the bottom of every queue and exchange detail. Press **Start**; while the section is open the panel polls once a second and shows the newest 200 messages on top (time, exchange → routing key, size, redelivered). Select a row to see its properties and the pretty-printed JSON payload. **Filter feed** takes the same text or `/regex/i` as message search; **Pause** keeps the tap running but holds new messages until **Resume**; **Clear** empties the feed; **Export JSON** saves the shown messages. The badge reads `live · N msgs · dropped M`.
+- **How it works**: the worker declares `orca.tap.<8 hex>` in the target's vhost (classic, non-durable, `x-expires: 60000`, `x-max-length: 1000`, `x-overflow: drop-head`) and binds it like the target, then drains it with the Management API get (`ack_requeue_false`), which only removes the tap's own copies. A **queue** is copied through every binding except the default exchange's (a queue bound only to the default exchange is refused: enable firehose tracing for that). An **exchange** takes the routing key you type, else `#` for topic, everything for fanout, the existing binding keys for direct, and for headers the existing binding arguments or a JSON match such as `{"x-match":"any","type":"order"}`.
+- **Cleanup**: closing the section, leaving the detail or switching tabs stops the tap and deletes its queue; so do switching broker profile and disabling the plugin. The worker stops a tap after 10 minutes without a poll, and the broker deletes the queue 60 seconds after the last read if everything else fails. At most 3 taps run at once. Messages beyond 1,000 waiting in the tap queue are dropped oldest first and counted as "dropped".
+- **Permissions**: it declares, binds, reads and deletes a queue, so it needs configure, write and read on the vhost, and **read-only mode** disables it (the worker refuses `rmq.tap.start` with `not_permitted`).
+- **Agents**: the MCP tool `rabbitmq_tap` `{ vhost?, exchange? | queue?, routing_key?, seconds? (1–30, default 10), max_messages? (1–200, default 50) }` taps for a few seconds, deletes the tap queue and returns what it saw (payloads up to 4 KiB). It counts as a write: refused when read-only or `mcpAllowWrites` is off.
+</details>
+
 ## 🔀 Broker profiles and .env detection
 
 Save several brokers (local, staging, production …) as profiles and switch with the **Broker profile** select at the top of the panel.

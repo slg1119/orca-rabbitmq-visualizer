@@ -372,3 +372,11 @@ export const getOverviewInfo = (c: Config, p: string) =>
 
 export const listNodeInfo = (c: Config, p: string) =>
   list<Record<string, unknown>>(c, p, '/api/nodes?columns=name,type,running,uptime,rabbitmq_version,erlang_version,enabled_plugins,applications')
+
+// ---------------------------------------------------------------------------
+// Live tap (src/tap.ts)
+
+/** Binds a queue to an exchange with a routing key and optional binding arguments. */
+export async function bindQueue(c: Config, p: string, vhost: string, exchange: string, queue: string, routingKey: string, args: Record<string, unknown> = {}): Promise<void> {
+  await api(c, p, 'POST', `/api/bindings/${v(vhost)}/e/${n(exchange)}/q/${n(queue)}`, { routing_key: routingKey, arguments: args })
+}
