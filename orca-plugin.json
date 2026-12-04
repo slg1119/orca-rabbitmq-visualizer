@@ -4,7 +4,7 @@
   "id": "rabbitmq-visualizer",
   "publisher": "slg1119",
   "name": "RabbitMQ Visualizer",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "description": "RabbitMQ in Orca: live status bar, a management-console panel (queues, exchanges, connections, topology, admin), publishing, DLQ redrive, watchlist, alerts, broker profiles and an MCP server for agents.",
   "author": {
     "name": "slg1119",
