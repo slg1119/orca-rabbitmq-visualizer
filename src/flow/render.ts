@@ -1,4 +1,4 @@
-// Canvas drawing for the live flow panel: column headers, edges (width by rate, dead letters dashed
+// Canvas drawing for the live flow view: column headers, edges (width by rate, dead letters dashed
 // red), particles, then nodes (queues grow and glow with depth, loaded DLQs pulse). Colours come
 // from the frame's CSS variables, so Orca's light and dark themes both work.
 import type { FlowNode } from '../flow-model'

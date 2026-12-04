@@ -45,7 +45,7 @@ RabbitMQ Visualizer는 브로커를 지금 일하는 곳으로 가져옵니다. 
 <table>
 <tr>
 <td width="33%" valign="top"><b>📟 실시간 상태 표시줄</b><br>모든 워크스페이스에서 메시지 수, 유입/처리 속도, dead letter를 보여주고 툴팁에 자세한 내용이 나옵니다. 클릭하면 패널이 열립니다.</td>
-<td width="33%" valign="top"><b>🧭 관리 콘솔</b><br>Overview, Connections, Channels, Exchanges, Queues, Topology, Admin 탭. 정렬되는 표와 상세 화면.</td>
+<td width="33%" valign="top"><b>🧭 관리 콘솔</b><br>Overview, Flow, Connections, Channels, Exchanges, Queues, Topology, Admin 탭. 정렬되는 표와 상세 화면.</td>
 <td width="33%" valign="top"><b>✉️ Publish, Get, Purge</b><br>헤더·properties를 넣어 publish하고, JSON을 보기 좋게 정렬해 peek하고, 두 단계 확인으로 purge·삭제합니다.</td>
 </tr>
 <tr>
@@ -59,9 +59,25 @@ RabbitMQ Visualizer는 브로커를 지금 일하는 곳으로 가져옵니다. 
 <td valign="top"><b>🤖 MCP 서버</b><br>overview, 큐 조회, peek, publish, redrive 도구 6개를 <code>127.0.0.1</code>에서만 제공합니다.</td>
 </tr>
 <tr>
+<td valign="top"><b>🌊 Live flow</b><br>producer → exchange → 큐 → consumer를 움직이는 그림으로 보여줍니다. 메시지 속도, dead-letter 경로, 쌓인 양을 한눈에 봅니다.</td>
+<td valign="top"><b>📡 Live tap</b><br>큐, exchange, flow edge를 지나가는 메시지를 소비하지 않고 들어오는 대로 봅니다.</td>
+<td valign="top"><b>🐇 패널 하나</b><br>관리 콘솔과 live flow가 사이드바 패널 하나에 들어 있고, Orca 액티비티 바에는 토끼 버튼 하나만 생깁니다.</td>
+</tr>
+<tr>
 <td valign="top" colspan="3"><b>🛡️ 읽기 전용 안전장치</b>: 스위치 하나로 모든 변경을 숨기고 거부합니다. 운영처럼 보이는 프로필은 읽기 전용으로 시작하고, 비밀번호는 Orca의 암호화된 secret 저장소에 둡니다.</td>
 </tr>
 </table>
+
+## 🆕 새로운 기능
+
+**1.2.0**
+- **패널 하나, 아이콘 하나**: live flow가 RabbitMQ 패널의 **Flow** 탭으로 들어가서 액티비티 바 버튼이 두 개에서 토끼 하나로 줄었습니다. **RabbitMQ: Toggle live flow** 명령은 없어졌고 **RabbitMQ: Toggle panel**로 전부 엽니다.
+- Flow 탭은 열려 있을 때만 폴링하고 움직이며, 다른 탭으로 가면 완전히 멈춥니다.
+- 사이드바가 좁으면 탭 줄이 줄바꿈되어 모든 탭에 닿을 수 있습니다.
+
+**1.1.0**
+- **Live flow**: 속도, dead-letter edge, vhost 선택, Hide idle, Pause가 있는 브로커 애니메이션 그래프.
+- **Live tap**: 큐, exchange, flow edge의 메시지를 실시간으로 보는 피드. 필터, 일시정지, JSON 내보내기.
 
 ## 📸 스크린샷
 
@@ -102,10 +118,10 @@ RabbitMQ Visualizer는 브로커를 지금 일하는 곳으로 가져옵니다. 
 
 ## 🧭 패널 사용법
 
-- **탭**: Overview, Connections, Channels, Exchanges, Queues, Topology, Admin. 표를 정렬하고 큐나 exchange를 선택하면 properties, 속도, consumers, bindings를 볼 수 있습니다. **Open Management UI**는 설정한 관리 URL로 연결됩니다.
+- **탭**: Overview, Flow, Connections, Channels, Exchanges, Queues, Topology, Admin. 표를 정렬하고 큐나 exchange를 선택하면 properties, 속도, consumers, bindings를 볼 수 있습니다. **Open Management UI**는 설정한 관리 URL로 연결됩니다.
 - **Auto refresh**: Off, 2, 5, 10, 30, 60초(기본 5초)로 패널이 보이는 동안 현재 화면을 새로고침합니다. 상태 표시줄은 별도로 백그라운드 폴링을 계속합니다. 선택한 탭과 새로고침 간격은 패널을 다시 열어도 유지됩니다.
 - **헤더**: 전체 레벨 배지, 새로고침, 브로커 프로필 선택, 클러스터·버전·호스트.
-- **아이콘**: Orca 오른쪽 사이드바 액티비티 바의 패널 버튼은 직접 만든 토끼 아이콘입니다. 상태 표시줄 항목은 사용자 지정 아이콘을 지원하지 않아서 Orca 기본 아이콘 세트(`layers`)를 씁니다.
+- **아이콘**: 모든 화면이 패널 하나에 들어 있어서 Orca 오른쪽 사이드바 액티비티 바에 버튼도 하나(직접 만든 토끼 아이콘)만 생깁니다. 상태 표시줄 항목은 사용자 지정 아이콘을 지원하지 않아서 Orca 기본 아이콘 세트(`layers`)를 씁니다.
 
 <details>
 <summary><b>관리 기능</b>: publish, get, 검색, 템플릿, purge, 삭제, 큐 추가, 연결 닫기, redrive</summary>
@@ -166,13 +182,13 @@ RabbitMQ Visualizer는 브로커를 지금 일하는 곳으로 가져옵니다. 
 <details>
 <summary><b>Live flow</b>: 브로커를 오가는 메시지를 실시간으로</summary>
 
-<br>두 번째 패널 **RabbitMQ Flow**(activity 아이콘, **RabbitMQ: Toggle live flow** 명령으로 오른쪽 사이드바를 엽니다)가 브로커를 왼쪽에서 오른쪽으로 그립니다: producer(publish하는 연결, 앱별로 묶음) → exchange → 큐 → consumer(앱별로 묶음). 모든 edge 위로 점이 일정한 속도로 흐르고, 밀도는 log(msg/s)에 비례해서 바쁜 경로는 쏟아지고 한가한 경로는 멈춰 있습니다. edge에는 속도가 붙고, dead-letter edge(큐 → `x-dead-letter-exchange` → DLQ)는 빨간 점선입니다. 큐는 쌓인 메시지만큼 커지고 빛나며 경고/위험 임계값 색을 따르고, 메시지가 쌓인 DLQ는 깜빡입니다.
+<br>**Flow** 탭이 브로커를 왼쪽에서 오른쪽으로 그립니다: producer(publish하는 연결, 앱별로 묶음) → exchange → 큐 → consumer(앱별로 묶음). 모든 edge 위로 점이 일정한 속도로 흐르고, 밀도는 log(msg/s)에 비례해서 바쁜 경로는 쏟아지고 한가한 경로는 멈춰 있습니다. edge에는 속도가 붙고, dead-letter edge(큐 → `x-dead-letter-exchange` → DLQ)는 빨간 점선입니다. 큐는 쌓인 메시지만큼 커지고 빛나며 경고/위험 임계값 색을 따르고, 메시지가 쌓인 DLQ는 깜빡입니다.
 
 - **조작**: vhost 선택, **Hide idle**, **Pause**(poll과 애니메이션 정지), 범례, 마우스를 올리면 툴팁(이름, 초당 in/out, 쌓인 수, consumer 수), 노드나 edge를 클릭하면 아래에 상세가 나옵니다. 선택한 exchange·큐·edge에서 **Tap messages**를 누르면 그 경로의 Live tap 피드가 그래프 아래에 열립니다(닫으면 tap도 멈춥니다).
 - **데이터** (`rmq.flow { vhost?, maxNodes? }`, 읽기 전용, GET만): 매 tick마다 열 필터를 건 목록 6개(큐, exchange, 바인딩, 채널, 연결, consumer), `/api/overview`의 rates mode(최대 30초에 한 번), 가장 바쁜 exchange 최대 30개의 `GET /api/exchanges/{vhost}/{name}`. 여기의 `incoming`/`outgoing`이 채널별·큐별 정확한 속도를 줍니다. RabbitMQ는 `management.rates_mode = detailed`일 때만 이 값을 채우므로, 기본값 `basic`에서는 바인딩과 객체별 속도로 edge를 추정하고(추정이라고 표시), 첫 빈 응답 뒤로는 상세 요청을 보내지 않습니다. `rates_mode = none`이면 속도 없이 바인딩만 보여주고 그렇다고 알려줍니다.
 - **큰 브로커**: 가장 바쁜 노드 40개만 남기고(메시지가 쌓인 DLQ는 항상 남김), 나머지는 열마다 "+N more" 노드로 접습니다. 노드 id와 순서는 tick 사이에 유지되어 화면이 튀지 않고, 새 노드는 이웃 옆에 끼워지며 위치는 부드럽게 옮겨갑니다.
-- **부하**: 패널이 보일 때만 `flowSeconds`(기본 2, 최소 1)초마다, 한 번에 하나씩 요청하며 상태 표시줄 poll과는 따로 돕니다. 입자는 최대 600개, `requestAnimationFrame`으로 그리고, 패널이 가려지면 애니메이션도 멈춥니다.
-- **브로커 없이 보기**: `node scripts/flow-demo.mjs`를 실행하면 가상의 쇼핑몰 브로커로 `http://127.0.0.1:47680/src/flow/index.html?demo`에서 패널을 띄웁니다.
+- **부하**: 탭이 열려 있고 패널이 보일 때만 `flowSeconds`(기본 2, 최소 1)초마다, 한 번에 하나씩 요청하며 상태 표시줄 poll과는 따로 돕니다. 입자는 최대 600개, `requestAnimationFrame`으로 그리고, 패널이 가려지면 애니메이션이 멈추고 다른 탭으로 가면 모두 멈춥니다.
+- **브로커 없이 보기**: `node scripts/flow-demo.mjs`를 실행하면 가상의 쇼핑몰 브로커로 `http://127.0.0.1:47680/src/flow/index.html?demo`에서 flow 화면을 띄웁니다.
 </details>
 
 ## 🔀 브로커 프로필과 워크스페이스 .env 감지
@@ -287,10 +303,11 @@ orca plugin types .                       # API 타입 스텁 갱신
 npx -y -p typescript tsc -p . --noEmit    # 타입 검사
 orca plugin validate .                    # 매니페스트와 스토어 이미지 검사
 orca plugin test .                        # 단위·패널 테스트
-orca plugin check .                       # 모든 패널 check 시나리오 렌더링
 ```
 
-**스토어 이미지**: `scripts/shoot-showcase.sh`는 가상의 `scripts/demo-broker.mjs`를 상대로 `showcase-*` check 시나리오를 캡처하고(macOS, 촬영하는 동안 Orca 창을 숨겼다가 항상 복원), `scripts/render-media.sh`는 `assets/src`의 HTML로 headless Chrome에서 `assets/icon.png`, `assets/cover.png`, `assets/screenshots/*.png`를 만듭니다.
+**패널이 도는 방식**: Flow 캔버스를 그리려고 패널은 html 패널(`src/frame/index.html`)이지만, UI는 여전히 Orca components API로 작성되어 있습니다(`src/panel.tsx`, `src/ui/`). import map이 `orca`를 `src/frame/orca.ts`로 연결하는데, 이 파일은 그 API(atom, 컴포넌트 카탈로그, 워커 브리지)를 DOM에 그리는 작은 구현입니다. 같은 컴포넌트가 테스트에서는 그대로 `orca/testing`으로 돕니다. `orca plugin check`는 components 패널만 렌더링하므로 이제 이 패널은 렌더링하지 않습니다.
+
+**스토어 이미지**: v1.1.0까지의 스크린샷은 `scripts/shoot-showcase.sh`로 찍었습니다. 이 스크립트는 가상의 `scripts/demo-broker.mjs`를 상대로 `showcase-*` check 시나리오를 캡처합니다(`orca plugin shot --scenario`, components 패널 전용, macOS, 촬영하는 동안 Orca 창을 숨겼다가 항상 복원). `scripts/render-media.sh`는 `assets/src`의 HTML로 headless Chrome에서 `assets/icon.png`, `assets/cover.png`, `assets/screenshots/*.png`를 만듭니다.
 
 <details>
 <summary><b>CLI에서 워커 요청 호출하기</b> (테스트용 큐에만 사용하세요)</summary>
@@ -327,6 +344,8 @@ orca-plugin.json       매니페스트: 패널, 명령, 상태 표시줄, 설정
 src/worker.ts          폴링, 상태 표시줄, 알림, 요청 라우팅
 src/handlers/          관리 동작, redrive, 토폴로지, Admin, 프로필
 src/panel.tsx          사이드바 패널; src/ui/에 각 섹션
+src/frame/             html 패널 페이지와 그 `orca` 모듈(DOM 위의 components API)
+src/flow/              Flow 탭의 캔버스 화면; src/flow-model.ts  그래프
 src/model.ts           스냅샷, 레벨, 상태 표시줄 문구(워커와 패널 공용)
 src/client.ts          Management API 클라이언트
 src/mcp/               MCP 서버, 라우터, 도구

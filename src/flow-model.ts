@@ -1,4 +1,4 @@
-// Pure graph building for the live flow panel (src/flow/): producers → exchanges → queues →
+// Pure graph building for the live flow view (src/flow/): producers → exchanges → queues →
 // consumers with msg/s on every edge, ranked and truncated to a node budget. No imports: the worker
 // (src/handlers/flow.ts) builds with it, the panel reads its types and tests run it directly.
 //
