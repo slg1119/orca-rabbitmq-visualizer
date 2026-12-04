@@ -372,3 +372,32 @@ export const getOverviewInfo = (c: Config, p: string) =>
 
 export const listNodeInfo = (c: Config, p: string) =>
   list<Record<string, unknown>>(c, p, '/api/nodes?columns=name,type,running,uptime,rabbitmq_version,erlang_version,enabled_plugins,applications')
+
+// ---------------------------------------------------------------------------
+// Live tap (src/tap.ts)
+
+/** Binds a queue to an exchange with a routing key and optional binding arguments. */
+export async function bindQueue(c: Config, p: string, vhost: string, exchange: string, queue: string, routingKey: string, args: Record<string, unknown> = {}): Promise<void> {
+  await api(c, p, 'POST', `/api/bindings/${v(vhost)}/e/${n(exchange)}/q/${n(queue)}`, { routing_key: routingKey, arguments: args })
+}
+
+// ---------------------------------------------------------------------------
+// Live flow reads (src/handlers/flow.ts): column-filtered lists, one tick each
+
+export const getRatesMode = (c: Config, p: string) =>
+  api<Record<string, unknown>>(c, p, 'GET', '/api/overview?columns=rates_mode,rabbitmq_version')
+
+export const listFlowQueues = (c: Config, p: string, vhost?: string) =>
+  list<Record<string, unknown>>(c, p, `${scoped('/api/queues', vhost)}?columns=name,vhost,messages,messages_ready,messages_unacknowledged,consumers,arguments,message_stats.publish_details.rate,message_stats.deliver_get_details.rate`)
+
+export const listFlowExchanges = (c: Config, p: string, vhost?: string) =>
+  list<Record<string, unknown>>(c, p, `${scoped('/api/exchanges', vhost)}?columns=name,vhost,type,internal,message_stats.publish_in_details.rate,message_stats.publish_out_details.rate`)
+
+export const listFlowChannels = (c: Config, p: string, vhost?: string) =>
+  list<Record<string, unknown>>(c, p, `${vhost ? `/api/vhosts/${v(vhost)}/channels` : '/api/channels'}?columns=name,vhost,connection_details.name,message_stats.publish_details.rate`)
+
+export const listFlowConnections = (c: Config, p: string, vhost?: string) =>
+  list<Record<string, unknown>>(c, p, `${vhost ? `/api/vhosts/${v(vhost)}/connections` : '/api/connections'}?columns=name,user,peer_host,client_properties.connection_name,client_properties.product`)
+
+export const listFlowConsumers = (c: Config, p: string, vhost?: string) =>
+  list<Record<string, unknown>>(c, p, `${scoped('/api/consumers', vhost)}?columns=queue.name,queue.vhost,channel_details.name,channel_details.connection_name`)

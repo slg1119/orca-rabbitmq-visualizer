@@ -17,7 +17,7 @@ A live status bar, a management console in the sidebar, DLQ redrive and an MCP s
 <img alt="Orca 1.4.276 or newer" src="https://img.shields.io/badge/Orca-%E2%89%A5%201.4.276-6d4bff?style=flat-square">
 <img alt="MCP ready" src="https://img.shields.io/badge/MCP-ready-ff4fd8?style=flat-square">
 <img alt="no build step" src="https://img.shields.io/badge/build%20step-none-4ade80?style=flat-square">
-<img alt="131 tests passing" src="https://img.shields.io/badge/tests-131%20passing-4ade80?style=flat-square">
+<img alt="183 tests passing" src="https://img.shields.io/badge/tests-183%20passing-4ade80?style=flat-square">
 </p>
 
 <p>
@@ -149,6 +149,30 @@ Your coding agents get the same view through a local MCP server, with writes off
   - **Filter** narrows by exchange, routing key or queue name and expands everything left. The tree draws at most 1,500 items.
   - Press Enter on a queue or exchange (or select it and press "Open …") to go to its detail view.
 - **Admin** (`rmq.admin { section }`): Vhosts (messages, ready, unacked, tracing, default queue type), Users (name and tags only: password hashes are excluded in the request with `columns=name,tags` and the worker copies only chosen fields, so they never leave), Permissions (configure/write/read regexes), Policies (pattern, apply-to, priority, compact JSON definition), Feature flags (state, stability) and Node info (RabbitMQ/Erlang versions, uptime, enabled plugins). When a 401/403 comes back because the user lacks the `administrator` tag (`policymaker` for policies), an explanatory callout replaces the error.
+</details>
+
+<details>
+<summary><b>Live tap</b>: watch messages as they arrive</summary>
+
+<br>Copies messages through a temporary queue `orca.tap.*` — consumers are not affected. Not available for messages sent straight to a queue via the default exchange.
+
+- **Where**: a **Live tap** section at the bottom of every queue and exchange detail. Press **Start**; while the section is open the panel polls once a second and shows the newest 200 messages on top (time, exchange → routing key, size, redelivered). Select a row to see its properties and the pretty-printed JSON payload. **Filter feed** takes the same text or `/regex/i` as message search; **Pause** keeps the tap running but holds new messages until **Resume**; **Clear** empties the feed; **Export JSON** saves the shown messages. The badge reads `live · N msgs · dropped M`.
+- **How it works**: the worker declares `orca.tap.<8 hex>` in the target's vhost (classic, non-durable, `x-expires: 60000`, `x-max-length: 1000`, `x-overflow: drop-head`) and binds it like the target, then drains it with the Management API get (`ack_requeue_false`), which only removes the tap's own copies. A **queue** is copied through every binding except the default exchange's (a queue bound only to the default exchange is refused: enable firehose tracing for that). An **exchange** takes the routing key you type, else `#` for topic, everything for fanout, the existing binding keys for direct, and for headers the existing binding arguments or a JSON match such as `{"x-match":"any","type":"order"}`.
+- **Cleanup**: closing the section, leaving the detail or switching tabs stops the tap and deletes its queue; so do switching broker profile and disabling the plugin. The worker stops a tap after 10 minutes without a poll, and the broker deletes the queue 60 seconds after the last read if everything else fails. At most 3 taps run at once. Messages beyond 1,000 waiting in the tap queue are dropped oldest first and counted as "dropped".
+- **Permissions**: it declares, binds, reads and deletes a queue, so it needs configure, write and read on the vhost, and **read-only mode** disables it (the worker refuses `rmq.tap.start` with `not_permitted`).
+- **Agents**: the MCP tool `rabbitmq_tap` `{ vhost?, exchange? | queue?, routing_key?, seconds? (1–30, default 10), max_messages? (1–200, default 50) }` taps for a few seconds, deletes the tap queue and returns what it saw (payloads up to 4 KiB). It counts as a write: refused when read-only or `mcpAllowWrites` is off.
+</details>
+
+<details>
+<summary><b>Live flow</b>: messages moving through the broker</summary>
+
+<br>A second panel, **RabbitMQ Flow** (activity icon; the **RabbitMQ: Toggle live flow** command opens the right sidebar), draws the broker left to right: producers (connections that publish, grouped by app) → exchanges → queues → consumers (grouped by app). Dots travel along every edge at a constant speed with a density that grows with log(msg/s), so busy paths stream and idle ones stand still. Edges are labelled with their rate; dead-letter edges (queue → `x-dead-letter-exchange` → DLQ) are dashed red; queues grow and glow with depth, take the warning/danger colours of your thresholds, and DLQs holding messages pulse.
+
+- **Controls**: vhost picker, **Hide idle**, **Pause** (stops polling and animation), a legend, hover tooltips (name, msg/s in/out, depth, consumers) and a selection strip: click a node or an edge for its details. **Tap messages** on a selected exchange, queue or edge opens the Live tap feed for that path below the graph (closing it stops the tap).
+- **Data** (`rmq.flow { vhost?, maxNodes? }`, read only, GET only): per tick six column-filtered lists (queues, exchanges, bindings, channels, connections, consumers), `/api/overview` rates mode at most every 30 s, and `GET /api/exchanges/{vhost}/{name}` for at most the 30 busiest exchanges, whose `incoming`/`outgoing` give exact per-channel and per-queue rates. RabbitMQ fills those only with `management.rates_mode = detailed`; otherwise (the default `basic`) the edges are estimated from bindings and per-object rates, marked as such, and the detail requests stop after the first empty answer. With `rates_mode = none` the graph shows bindings with no rates and says so.
+- **Big brokers**: the busiest 40 nodes stay (DLQs holding messages always do), the rest of each column folds into a "+N more" node. Node ids and order stay stable between ticks, so nothing jumps; new nodes slot in next to their neighbours and positions ease into place.
+- **Cost**: the panel polls every `flowSeconds` (default 2, minimum 1) only while it is visible, one request at a time, separately from the status bar poll. At most 600 particles are drawn, with `requestAnimationFrame`, and the animation stops while the panel is hidden.
+- **Try it without a broker**: `node scripts/flow-demo.mjs` serves the panel on a fictional shop broker at `http://127.0.0.1:47680/src/flow/index.html?demo`.
 </details>
 
 ## 🔀 Broker profiles and .env detection

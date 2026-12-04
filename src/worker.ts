@@ -8,6 +8,7 @@ import { applyWatchlist, parseWatchlist, watchlistKey } from './watch'
 import { decodeStore, emptyStore, encodeStore, record as recordHistory, withTrends, historyKey } from './history'
 import { decide, initialNotifyState } from './notify'
 import { startMcpServer } from './mcp/server'
+import { defaultTapEngine } from './tap'
 import { createProfiles } from './handlers/profiles'
 import { applyProfile, resolvedId, snapshotProfile, withProfileStatus, PROFILE_STORAGE_KEYS, DEFAULT_PROFILE_ID, type Resolved } from './profiles'
 
@@ -60,6 +61,7 @@ export default function activate(orca: OrcaWorkerApi): void {
   function switchProfile(id: string) {
     if (storeLoaded && store.total.length && lastSaved < (store.total.at(-1)?.at ?? 0)) saveHistory()
     profileId = id
+    void defaultTapEngine.stopAll() // live taps belong to the old broker
     store = emptyStore(); storeLoaded = false; lastSaved = 0
     snapshot = emptySnapshot(config.url)
     notifyState = initialNotifyState()
@@ -243,7 +245,7 @@ export default function activate(orca: OrcaWorkerApi): void {
   orca.panels.handle('rmq.refresh', poll)
   orca.commands.register('rabbitmq.refresh', async () => withProfileStatus(statusBarState(await poll()), resolved, config.url).text)
   stop = () => {
-    void mcp.stop()
+    void mcp.stop(); void defaultTapEngine.stopAll()
     active = false; clearTimeout(timer); clearTimeout(watchTimer); subscription.dispose(); storageSubscription.dispose(); profiles.dispose()
     if (store.total.length && lastSaved < (store.total.at(-1)?.at ?? 0)) saveHistory()
   }

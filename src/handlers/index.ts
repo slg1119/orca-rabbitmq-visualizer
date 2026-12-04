@@ -8,6 +8,8 @@ import { parseRedriveCount, fitMessages, MAX_SEARCH_FETCH, SEARCH_PAYLOAD_BUDGET
 import { redrive, redriveTargets, type RedriveTiming } from './redrive'
 import { registerTopology } from './topology'
 import { registerAdmin } from './admin'
+import { registerFlow } from './flow'
+import { registerTap } from './tap'
 
 export type HandlerDeps = {
   /** Current settings and password. */
@@ -53,7 +55,8 @@ export function registerMessageTools(orca: OrcaWorkerApi, deps: HandlerDeps): vo
       return peekAnswer(raw, true)
     })
   })
-  registerTopology(orca, deps); registerAdmin(orca, deps)
+  registerTopology(orca, deps); registerAdmin(orca, deps); registerTap(orca, deps)
+  registerFlow(orca, deps)
 }
 
 /**

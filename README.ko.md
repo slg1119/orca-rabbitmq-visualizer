@@ -17,7 +17,7 @@
 <img alt="Orca 1.4.276 이상" src="https://img.shields.io/badge/Orca-%E2%89%A5%201.4.276-6d4bff?style=flat-square">
 <img alt="MCP ready" src="https://img.shields.io/badge/MCP-ready-ff4fd8?style=flat-square">
 <img alt="빌드 단계 없음" src="https://img.shields.io/badge/build%20step-none-4ade80?style=flat-square">
-<img alt="테스트 131개 통과" src="https://img.shields.io/badge/tests-131%20passing-4ade80?style=flat-square">
+<img alt="테스트 183개 통과" src="https://img.shields.io/badge/tests-183%20passing-4ade80?style=flat-square">
 </p>
 
 <p>
@@ -149,6 +149,30 @@ RabbitMQ Visualizer는 브로커를 지금 일하는 곳으로 가져옵니다. 
   - Filter 입력은 exchange·routing key·큐 이름으로 좁히고 남은 항목을 모두 펼칩니다. 트리는 최대 1500개 항목까지 그립니다.
   - 큐/exchange 항목에서 Enter(또는 선택 후 "Open …" 버튼)를 누르면 기존 큐 상세 / exchange 상세로 이동합니다.
 - **Admin 탭** (`rmq.admin { section }`): Vhosts(메시지·ready·unacked·tracing·기본 큐 타입), Users(이름·태그만 — 비밀번호 해시는 요청 단계에서 `columns=name,tags`로 빼고 워커에서도 필드를 골라 담아 절대 나가지 않습니다), Permissions(configure/write/read 정규식), Policies(pattern·apply-to·priority·definition 압축 JSON), Feature flags(state·stability), Node info(RabbitMQ/Erlang 버전, uptime, 활성 플러그인 목록). 사용자에게 `administrator`(정책은 `policymaker`) 태그가 없어 401/403이 오면 오류 대신 안내 Callout을 보여줍니다.
+</details>
+
+<details>
+<summary><b>Live tap</b>: 오가는 메시지를 실시간으로 보기</summary>
+
+<br>임시 큐 `orca.tap.*`로 메시지를 복사해서 보여줍니다. 기존 consumer에는 영향이 없습니다. 기본 exchange로 큐에 바로 보낸 메시지는 볼 수 없습니다.
+
+- **위치**: 모든 큐 상세와 exchange 상세 맨 아래의 **Live tap** 섹션. **Start**를 누르면 섹션이 열려 있는 동안 1초마다 가져와 최신 200개를 위에서부터 보여줍니다(시각, exchange → routing key, 크기, redelivered). 행을 고르면 properties와 보기 좋게 정리한 JSON payload가 나옵니다. **Filter feed**는 메시지 검색과 같은 텍스트 또는 `/regex/i`를 받고, **Pause**는 tap을 유지한 채 새 메시지를 **Resume**까지 모아 두며, **Clear**는 목록을 비우고, **Export JSON**은 보이는 메시지를 저장합니다. 배지는 `live · N msgs · dropped M` 형식입니다.
+- **동작 방식**: 워커가 대상 vhost에 `orca.tap.<16진수 8자리>` 큐(classic, non-durable, `x-expires: 60000`, `x-max-length: 1000`, `x-overflow: drop-head`)를 만들고 대상과 같은 바인딩을 건 뒤, Management API get(`ack_requeue_false`)으로 비웁니다. 지우는 건 tap 자신의 복사본뿐입니다. **큐**는 기본 exchange를 뺀 모든 바인딩을 복사합니다(기본 exchange에만 묶인 큐는 거절되며, 그때는 firehose tracing을 켜세요). **exchange**는 입력한 routing key를, 없으면 topic은 `#`, fanout은 전부, direct는 기존 바인딩 키들, headers는 기존 바인딩 인자나 `{"x-match":"any","type":"order"}` 같은 JSON 조건을 씁니다.
+- **정리**: 섹션을 닫거나 상세에서 나가거나 탭을 바꾸면 tap을 멈추고 큐를 지웁니다. 브로커 프로필을 바꾸거나 플러그인을 끌 때도 마찬가지입니다. 10분 동안 poll이 없으면 워커가 멈추고, 그것마저 실패해도 마지막 읽기 60초 뒤 브로커가 큐를 지웁니다. 동시에 최대 3개까지 돌릴 수 있습니다. tap 큐에 1000개 넘게 쌓이면 오래된 것부터 버려지고 "dropped"로 셉니다.
+- **권한**: 큐를 만들고 묶고 읽고 지우므로 vhost에 configure·write·read 권한이 필요하고, **읽기 전용 모드**에서는 꺼집니다(워커가 `rmq.tap.start`를 `not_permitted`로 거절).
+- **에이전트**: MCP 도구 `rabbitmq_tap` `{ vhost?, exchange? | queue?, routing_key?, seconds? (1–30, 기본 10), max_messages? (1–200, 기본 50) }`이 몇 초 동안 tap한 뒤 tap 큐를 지우고 본 메시지를 돌려줍니다(payload는 4 KiB까지). 쓰기로 취급하므로 읽기 전용이거나 `mcpAllowWrites`가 꺼져 있으면 거절됩니다.
+</details>
+
+<details>
+<summary><b>Live flow</b>: 브로커를 오가는 메시지를 실시간으로</summary>
+
+<br>두 번째 패널 **RabbitMQ Flow**(activity 아이콘, **RabbitMQ: Toggle live flow** 명령으로 오른쪽 사이드바를 엽니다)가 브로커를 왼쪽에서 오른쪽으로 그립니다: producer(publish하는 연결, 앱별로 묶음) → exchange → 큐 → consumer(앱별로 묶음). 모든 edge 위로 점이 일정한 속도로 흐르고, 밀도는 log(msg/s)에 비례해서 바쁜 경로는 쏟아지고 한가한 경로는 멈춰 있습니다. edge에는 속도가 붙고, dead-letter edge(큐 → `x-dead-letter-exchange` → DLQ)는 빨간 점선입니다. 큐는 쌓인 메시지만큼 커지고 빛나며 경고/위험 임계값 색을 따르고, 메시지가 쌓인 DLQ는 깜빡입니다.
+
+- **조작**: vhost 선택, **Hide idle**, **Pause**(poll과 애니메이션 정지), 범례, 마우스를 올리면 툴팁(이름, 초당 in/out, 쌓인 수, consumer 수), 노드나 edge를 클릭하면 아래에 상세가 나옵니다. 선택한 exchange·큐·edge에서 **Tap messages**를 누르면 그 경로의 Live tap 피드가 그래프 아래에 열립니다(닫으면 tap도 멈춥니다).
+- **데이터** (`rmq.flow { vhost?, maxNodes? }`, 읽기 전용, GET만): 매 tick마다 열 필터를 건 목록 6개(큐, exchange, 바인딩, 채널, 연결, consumer), `/api/overview`의 rates mode(최대 30초에 한 번), 가장 바쁜 exchange 최대 30개의 `GET /api/exchanges/{vhost}/{name}`. 여기의 `incoming`/`outgoing`이 채널별·큐별 정확한 속도를 줍니다. RabbitMQ는 `management.rates_mode = detailed`일 때만 이 값을 채우므로, 기본값 `basic`에서는 바인딩과 객체별 속도로 edge를 추정하고(추정이라고 표시), 첫 빈 응답 뒤로는 상세 요청을 보내지 않습니다. `rates_mode = none`이면 속도 없이 바인딩만 보여주고 그렇다고 알려줍니다.
+- **큰 브로커**: 가장 바쁜 노드 40개만 남기고(메시지가 쌓인 DLQ는 항상 남김), 나머지는 열마다 "+N more" 노드로 접습니다. 노드 id와 순서는 tick 사이에 유지되어 화면이 튀지 않고, 새 노드는 이웃 옆에 끼워지며 위치는 부드럽게 옮겨갑니다.
+- **부하**: 패널이 보일 때만 `flowSeconds`(기본 2, 최소 1)초마다, 한 번에 하나씩 요청하며 상태 표시줄 poll과는 따로 돕니다. 입자는 최대 600개, `requestAnimationFrame`으로 그리고, 패널이 가려지면 애니메이션도 멈춥니다.
+- **브로커 없이 보기**: `node scripts/flow-demo.mjs`를 실행하면 가상의 쇼핑몰 브로커로 `http://127.0.0.1:47680/src/flow/index.html?demo`에서 패널을 띄웁니다.
 </details>
 
 ## 🔀 브로커 프로필과 워크스페이스 .env 감지

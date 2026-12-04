@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>RabbitMQ Flow</title>
+  <link rel="stylesheet" href="flow.css">
+</head>
+<body>
+  <div id="app">
+    <header class="bar">
+      <label class="field"><span class="sr-only">Virtual host</span><select id="vhost" aria-label="Virtual host"><option value="">All vhosts</option></select></label>
+      <label class="toggle"><input type="checkbox" id="hideIdle"> Hide idle</label>
+      <button type="button" id="pause" class="btn" aria-pressed="false">Pause</button>
+    </header>
+    <div class="statusline"><span id="status" class="status" aria-live="polite">Loading…</span><span class="demo-tag">demo data</span></div>
+    <div id="notice" class="notice" hidden></div>
+    <div id="error" class="error" role="alert" hidden></div>
+    <div id="stage" class="stage">
+      <canvas id="canvas" role="img" aria-label="Live message flow"></canvas>
+      <div id="empty" class="empty" hidden></div>
+    </div>
+    <section id="details" class="details" aria-label="Selection" hidden></section>
+    <section id="tap" class="tap" aria-label="Tapped messages" hidden></section>
+    <footer class="legend" aria-label="Legend">
+      <span class="lg"><i class="ln w1"></i>1/s</span>
+      <span class="lg"><i class="ln w2"></i>100/s</span>
+      <span class="lg"><i class="ln w3"></i>10k/s</span>
+      <span class="lg"><i class="ln dead"></i>dead letters</span>
+      <span class="lg"><i class="dot warn"></i>over warning</span>
+      <span class="lg"><i class="dot glow"></i>depth</span>
+    </footer>
+  </div>
+  <div id="tooltip" class="tooltip" role="tooltip" hidden></div>
+  <script type="module" src="app.ts"></script>
+</body>
+</html>
