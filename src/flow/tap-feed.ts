@@ -1,4 +1,4 @@
-// "Tap messages" for the live flow panel: starts a tap on an exchange/queue path (rmq.tap.*, owned by
+// "Tap messages" for the live flow view: starts a tap on an exchange/queue path (rmq.tap.*, owned by
 // src/handlers/tap.ts), polls it every second while the feed is open and visible, and stops it on
 // close or unload. Broker data only ever reaches the DOM through textContent.
 import type { TapMessage, TapPollResult, TapStartResult, TapTarget } from '../protocol-tap'

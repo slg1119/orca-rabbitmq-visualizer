@@ -1,4 +1,4 @@
-// Pure layout and particle simulation for the live flow panel: columns by kind, sticky order inside
+// Pure layout and particle simulation for the live flow view: columns by kind, sticky order inside
 // each column (new nodes slot in next to their neighbours, nothing jumps), bezier edges sampled for
 // constant-speed particles and hit tests. No DOM: tests run it directly.
 import type { FlowEdge, FlowGraph, FlowNode, FlowNodeKind } from '../flow-model'

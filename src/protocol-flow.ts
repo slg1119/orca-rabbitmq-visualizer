@@ -1,4 +1,4 @@
-// Panel ↔ worker request for the live flow panel (src/flow/). Read only.
+// Panel ↔ worker request for the live flow view (src/flow/). Read only.
 // Merges into src/protocol.ts's PluginRequests. Shapes live in src/flow-model.ts (no imports).
 import type { FlowGraph, FlowRequest } from './flow-model'
 

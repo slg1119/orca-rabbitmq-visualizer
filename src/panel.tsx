@@ -10,6 +10,7 @@ import { ProfileHeader, ProfilesSection, setupProfiles } from './ui/profiles'
 import { passwordKey } from './profiles'
 import { TopologyView, loadTopology, expandTopologyOnLoad } from './ui/topology'
 import { AdminView, loadAdmin } from './ui/admin'
+import { FlowView } from './ui/flow'
 import type { Target } from './topology-model'
 
 const tab = atom('activeTab', 'overview', {persist:'plugin'})
@@ -237,6 +238,7 @@ export default function Panel() {
     <Tab value="overview" label="Overview">
     {kind === 'overview' ? <Overview snapshot={s}/> : null}
     </Tab>
+    <Tab value="flow" label="Flow">{kind==='flow'?<FlowView/>:null}</Tab>
     <Tab value="connections" label="Connections">{kind==='connections'?<Stack gap="md">{listTable}{pickedConnection?<CloseConnection name={pickedConnection.name} label={pickedConnection.client || pickedConnection.name} onDone={()=>{set(selectedConnection,null);reload()}}/>:!ro && connectionRows.length?<Text muted size="xs">Select a connection to close it.</Text>:null}</Stack>:null}</Tab>
     <Tab value="channels" label="Channels">{kind==='channels'?listTable:null}</Tab>
     <Tab value="exchanges" label="Exchanges">{kind==='exchanges' ? read(selectedExchange) ? <Stack gap="md"><Button variant="ghost" onPress={()=>navigate(()=>set(selectedExchange,null))}>← Exchanges</Button>{read(exchangeData)?<Stack gap="md"><ExchangeDetails detail={read(exchangeData)!}/>{ro?null:read(exchangeData)!.internal?<Text muted size="xs">Internal exchanges do not accept published messages.</Text>:<PublishForm vhost={read(exchangeData)!.vhost} exchange={read(exchangeData)!.name} onDone={reload}/>}</Stack>:read(issue)?null:<Skeleton shape="block" label="Loading exchange"/>}</Stack>:listTable:null}</Tab>

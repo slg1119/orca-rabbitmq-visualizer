@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Serves the live flow panel (src/flow/index.html) on the fictional e-commerce broker in
+// Serves the live flow view (src/flow/index.html) on the fictional e-commerce broker in
 // src/flow/fixtures.ts, for screenshots and for working on the panel outside Orca. No dependencies:
 // TypeScript is served with Node's own type stripping (Node 22.13+), extensionless imports resolve
 // to .ts as Orca resolves them. Binds to 127.0.0.1 only and serves only src/.

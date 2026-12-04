@@ -45,7 +45,7 @@ Your coding agents get the same view through a local MCP server, with writes off
 <table>
 <tr>
 <td width="33%" valign="top"><b>📟 Live status bar</b><br>Messages, in/out rates and dead letters in every workspace, with a detailed tooltip. Click it to toggle the panel.</td>
-<td width="33%" valign="top"><b>🧭 Management console</b><br>Overview, Connections, Channels, Exchanges, Queues, Topology and Admin tabs, with sortable tables and detail views.</td>
+<td width="33%" valign="top"><b>🧭 Management console</b><br>Overview, Flow, Connections, Channels, Exchanges, Queues, Topology and Admin tabs, with sortable tables and detail views.</td>
 <td width="33%" valign="top"><b>✉️ Publish, get, purge</b><br>Publish with headers and properties, peek with pretty-printed JSON, purge or delete with a two-step confirm.</td>
 </tr>
 <tr>
@@ -59,9 +59,25 @@ Your coding agents get the same view through a local MCP server, with writes off
 <td valign="top"><b>🤖 MCP server</b><br>Six tools for overview, queues, peek, publish and redrive, served on <code>127.0.0.1</code> only.</td>
 </tr>
 <tr>
+<td valign="top"><b>🌊 Live flow</b><br>An animated map of producers → exchanges → queues → consumers, with message rates, dead-letter paths and depth at a glance.</td>
+<td valign="top"><b>📡 Live tap</b><br>Watch the messages passing through a queue, exchange or flow edge as they arrive, without consuming them.</td>
+<td valign="top"><b>🐇 One panel</b><br>The console and the live flow share one sidebar panel with a single rabbit button in Orca's activity bar.</td>
+</tr>
+<tr>
 <td valign="top" colspan="3"><b>🛡️ Read-only safety</b>: one switch hides and refuses every change. Profiles that look like production start read-only, and passwords live in Orca's encrypted secret store.</td>
 </tr>
 </table>
+
+## 🆕 What's new
+
+**1.2.0**
+- **One panel, one icon**: the live flow is now the **Flow** tab of the RabbitMQ panel, so the activity bar shows a single rabbit button instead of two. The **RabbitMQ: Toggle live flow** command is gone; **RabbitMQ: Toggle panel** opens everything.
+- The Flow tab polls and animates only while it is open, and stops completely when you switch tabs.
+- Tab bar wraps on narrow sidebars, so every tab stays reachable.
+
+**1.1.0**
+- **Live flow**: an animated graph of the broker with rates, dead-letter edges, a vhost picker, Hide idle and Pause.
+- **Live tap**: a live feed of the messages on a queue, exchange or flow edge, with filter, pause and JSON export.
 
 ## 📸 Screenshots
 
@@ -102,10 +118,10 @@ Your coding agents get the same view through a local MCP server, with writes off
 
 ## 🧭 Using the panel
 
-- **Tabs**: Overview, Connections, Channels, Exchanges, Queues, Topology and Admin. Sort the tables; select a queue or exchange to inspect its properties, rates, consumers and bindings. **Open Management UI** links to the configured management URL.
+- **Tabs**: Overview, Flow, Connections, Channels, Exchanges, Queues, Topology and Admin. Sort the tables; select a queue or exchange to inspect its properties, rates, consumers and bindings. **Open Management UI** links to the configured management URL.
 - **Auto refresh**: Off, 2, 5, 10, 30 or 60 seconds (default 5) refreshes the active view while the panel is visible. The status bar continues its background polling independently. The selected tab and refresh interval persist across panel sessions.
 - **Header**: the overall level badge, refresh, the broker profile switcher, and the cluster, version and host.
-- **Icons**: the panel's button in Orca's right-sidebar activity bar is a custom rabbit glyph. The status bar item uses an icon from Orca's built-in icon set (`layers`), because status bar items don't support custom icons.
+- **Icons**: everything lives in one panel, so the plugin adds a single button to Orca's right-sidebar activity bar, a custom rabbit glyph. The status bar item uses an icon from Orca's built-in icon set (`layers`), because status bar items don't support custom icons.
 
 <details>
 <summary><b>Management actions</b>: publish, get, search, templates, purge, delete, add queue, close connection, redrive</summary>
@@ -166,13 +182,13 @@ Your coding agents get the same view through a local MCP server, with writes off
 <details>
 <summary><b>Live flow</b>: messages moving through the broker</summary>
 
-<br>A second panel, **RabbitMQ Flow** (activity icon; the **RabbitMQ: Toggle live flow** command opens the right sidebar), draws the broker left to right: producers (connections that publish, grouped by app) → exchanges → queues → consumers (grouped by app). Dots travel along every edge at a constant speed with a density that grows with log(msg/s), so busy paths stream and idle ones stand still. Edges are labelled with their rate; dead-letter edges (queue → `x-dead-letter-exchange` → DLQ) are dashed red; queues grow and glow with depth, take the warning/danger colours of your thresholds, and DLQs holding messages pulse.
+<br>The **Flow** tab draws the broker left to right: producers (connections that publish, grouped by app) → exchanges → queues → consumers (grouped by app). Dots travel along every edge at a constant speed with a density that grows with log(msg/s), so busy paths stream and idle ones stand still. Edges are labelled with their rate; dead-letter edges (queue → `x-dead-letter-exchange` → DLQ) are dashed red; queues grow and glow with depth, take the warning/danger colours of your thresholds, and DLQs holding messages pulse.
 
 - **Controls**: vhost picker, **Hide idle**, **Pause** (stops polling and animation), a legend, hover tooltips (name, msg/s in/out, depth, consumers) and a selection strip: click a node or an edge for its details. **Tap messages** on a selected exchange, queue or edge opens the Live tap feed for that path below the graph (closing it stops the tap).
 - **Data** (`rmq.flow { vhost?, maxNodes? }`, read only, GET only): per tick six column-filtered lists (queues, exchanges, bindings, channels, connections, consumers), `/api/overview` rates mode at most every 30 s, and `GET /api/exchanges/{vhost}/{name}` for at most the 30 busiest exchanges, whose `incoming`/`outgoing` give exact per-channel and per-queue rates. RabbitMQ fills those only with `management.rates_mode = detailed`; otherwise (the default `basic`) the edges are estimated from bindings and per-object rates, marked as such, and the detail requests stop after the first empty answer. With `rates_mode = none` the graph shows bindings with no rates and says so.
 - **Big brokers**: the busiest 40 nodes stay (DLQs holding messages always do), the rest of each column folds into a "+N more" node. Node ids and order stay stable between ticks, so nothing jumps; new nodes slot in next to their neighbours and positions ease into place.
-- **Cost**: the panel polls every `flowSeconds` (default 2, minimum 1) only while it is visible, one request at a time, separately from the status bar poll. At most 600 particles are drawn, with `requestAnimationFrame`, and the animation stops while the panel is hidden.
-- **Try it without a broker**: `node scripts/flow-demo.mjs` serves the panel on a fictional shop broker at `http://127.0.0.1:47680/src/flow/index.html?demo`.
+- **Cost**: the tab polls every `flowSeconds` (default 2, minimum 1) only while it is open and the panel is visible, one request at a time, separately from the status bar poll. At most 600 particles are drawn, with `requestAnimationFrame`; the animation stops while the panel is hidden and everything stops when you leave the tab.
+- **Try it without a broker**: `node scripts/flow-demo.mjs` serves the flow view on a fictional shop broker at `http://127.0.0.1:47680/src/flow/index.html?demo`.
 </details>
 
 ## 🔀 Broker profiles and .env detection
@@ -287,10 +303,11 @@ orca plugin types .                       # refresh the API type stubs
 npx -y -p typescript tsc -p . --noEmit    # type-check
 orca plugin validate .                    # manifest and store media
 orca plugin test .                        # unit and panel tests
-orca plugin check .                       # render every panel check scenario
 ```
 
-**Store media**: `scripts/shoot-showcase.sh` captures the `showcase-*` check scenarios against the fictional `scripts/demo-broker.mjs` (macOS; it hides Orca's window for the batch and always restores it), and `scripts/render-media.sh` composes `assets/icon.png`, `assets/cover.png` and `assets/screenshots/*.png` from the HTML in `assets/src` with headless Chrome.
+**How the panel runs**: the panel is an html panel (`src/frame/index.html`) so it can draw the Flow canvas, yet its UI is still written with Orca's components API (`src/panel.tsx`, `src/ui/`). An import map points `orca` at `src/frame/orca.ts`, a small implementation of that API (atoms, the component catalog, the worker bridge) that renders to the DOM. The same components still run under `orca/testing` in the tests. `orca plugin check` renders components panels only, so it no longer renders this one.
+
+**Store media**: the screenshots up to v1.1.0 came from `scripts/shoot-showcase.sh`, which captures the `showcase-*` check scenarios (`orca plugin shot --scenario`, components panels only) against the fictional `scripts/demo-broker.mjs` (macOS; it hides Orca's window for the batch and always restores it). `scripts/render-media.sh` composes `assets/icon.png`, `assets/cover.png` and `assets/screenshots/*.png` from the HTML in `assets/src` with headless Chrome.
 
 <details>
 <summary><b>Calling worker requests from the CLI</b> (use test queues only)</summary>
@@ -327,6 +344,8 @@ orca-plugin.json       manifest: panel, commands, status bar, settings, MCP serv
 src/worker.ts          polling, status bar, notifications, request routing
 src/handlers/          management actions, redrive, topology, admin, profiles
 src/panel.tsx          the sidebar panel; src/ui/ holds its sections
+src/frame/             the html panel page and its `orca` module (components API on DOM)
+src/flow/              the Flow tab's canvas view; src/flow-model.ts  its graph
 src/model.ts           snapshot, levels and status bar text (shared by worker and panel)
 src/client.ts          Management API client
 src/mcp/               MCP server, router and tools
