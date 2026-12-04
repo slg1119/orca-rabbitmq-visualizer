@@ -12,7 +12,7 @@
 실시간 상태 표시줄, 사이드바 관리 콘솔, DLQ 재처리, 에이전트용 MCP 서버.</p>
 
 <p>
-<img alt="version 1.0.1" src="https://img.shields.io/badge/version-1.0.1-8b5cff?style=flat-square">
+<img alt="version 1.0.2" src="https://img.shields.io/badge/version-1.0.2-8b5cff?style=flat-square">
 <img alt="license MIT" src="https://img.shields.io/badge/license-MIT-22e1ff?style=flat-square">
 <img alt="Orca 1.4.276 이상" src="https://img.shields.io/badge/Orca-%E2%89%A5%201.4.276-6d4bff?style=flat-square">
 <img alt="MCP ready" src="https://img.shields.io/badge/MCP-ready-ff4fd8?style=flat-square">
@@ -105,6 +105,7 @@ RabbitMQ Visualizer는 브로커를 지금 일하는 곳으로 가져옵니다. 
 - **탭**: Overview, Connections, Channels, Exchanges, Queues, Topology, Admin. 표를 정렬하고 큐나 exchange를 선택하면 properties, 속도, consumers, bindings를 볼 수 있습니다. **Open Management UI**는 설정한 관리 URL로 연결됩니다.
 - **Auto refresh**: Off, 2, 5, 10, 30, 60초(기본 5초)로 패널이 보이는 동안 현재 화면을 새로고침합니다. 상태 표시줄은 별도로 백그라운드 폴링을 계속합니다. 선택한 탭과 새로고침 간격은 패널을 다시 열어도 유지됩니다.
 - **헤더**: 전체 레벨 배지, 새로고침, 브로커 프로필 선택, 클러스터·버전·호스트.
+- **아이콘**: Orca 오른쪽 사이드바 액티비티 바의 패널 버튼은 직접 만든 토끼 아이콘입니다. 상태 표시줄 항목은 사용자 지정 아이콘을 지원하지 않아서 Orca 기본 아이콘 세트(`layers`)를 씁니다.
 
 <details>
 <summary><b>관리 기능</b>: publish, get, 검색, 템플릿, purge, 삭제, 큐 추가, 연결 닫기, redrive</summary>

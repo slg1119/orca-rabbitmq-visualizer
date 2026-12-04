@@ -12,7 +12,7 @@
 A live status bar, a management console in the sidebar, DLQ redrive and an MCP server for your agents.</p>
 
 <p>
-<img alt="version 1.0.1" src="https://img.shields.io/badge/version-1.0.1-8b5cff?style=flat-square">
+<img alt="version 1.0.2" src="https://img.shields.io/badge/version-1.0.2-8b5cff?style=flat-square">
 <img alt="license MIT" src="https://img.shields.io/badge/license-MIT-22e1ff?style=flat-square">
 <img alt="Orca 1.4.276 or newer" src="https://img.shields.io/badge/Orca-%E2%89%A5%201.4.276-6d4bff?style=flat-square">
 <img alt="MCP ready" src="https://img.shields.io/badge/MCP-ready-ff4fd8?style=flat-square">
@@ -105,6 +105,7 @@ Your coding agents get the same view through a local MCP server, with writes off
 - **Tabs**: Overview, Connections, Channels, Exchanges, Queues, Topology and Admin. Sort the tables; select a queue or exchange to inspect its properties, rates, consumers and bindings. **Open Management UI** links to the configured management URL.
 - **Auto refresh**: Off, 2, 5, 10, 30 or 60 seconds (default 5) refreshes the active view while the panel is visible. The status bar continues its background polling independently. The selected tab and refresh interval persist across panel sessions.
 - **Header**: the overall level badge, refresh, the broker profile switcher, and the cluster, version and host.
+- **Icons**: the panel's button in Orca's right-sidebar activity bar is a custom rabbit glyph. The status bar item uses an icon from Orca's built-in icon set (`layers`), because status bar items don't support custom icons.
 
 <details>
 <summary><b>Management actions</b>: publish, get, search, templates, purge, delete, add queue, close connection, redrive</summary>
