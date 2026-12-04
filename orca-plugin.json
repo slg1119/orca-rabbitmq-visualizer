@@ -1,0 +1,216 @@
+{
+  "manifestVersion": 2,
+  "execution": "trusted-worker",
+  "id": "rabbitmq-visualizer",
+  "publisher": "slg1119",
+  "name": "RabbitMQ Visualizer",
+  "version": "0.1.0",
+  "description": "RabbitMQ in Orca: live status bar, a management-console panel (queues, exchanges, connections, topology, admin), publishing, DLQ redrive, watchlist, alerts, broker profiles and an MCP server for agents.",
+  "author": {
+    "name": "slg1119",
+    "url": "https://github.com/slg1119"
+  },
+  "repository": "https://github.com/slg1119/orca-rabbitmq-visualizer",
+  "homepage": "https://github.com/slg1119/orca-rabbitmq-visualizer",
+  "license": "MIT",
+  "engines": {
+    "orca": ">=1.4.276"
+  },
+  "pluginApi": 1,
+  "main": "src/worker.ts",
+  "contributes": {
+    "panels": [
+      {
+        "id": "dashboard",
+        "title": "RabbitMQ",
+        "icon": "layers",
+        "entry": "src/panel.tsx",
+        "ui": "components"
+      }
+    ],
+    "commands": [
+      {
+        "id": "rabbitmq.openPanel",
+        "title": "RabbitMQ: Toggle panel",
+        "action": "sidebar.right.toggle"
+      },
+      {
+        "id": "rabbitmq.refresh",
+        "title": "RabbitMQ: Refresh now"
+      }
+    ],
+    "statusBarItems": [
+      {
+        "id": "rabbitmq",
+        "text": "RabbitMQ…",
+        "icon": "layers",
+        "tone": "neutral",
+        "tooltip": "RabbitMQ Visualizer",
+        "command": "rabbitmq.openPanel"
+      }
+    ],
+    "settings": [
+      {
+        "key": "url",
+        "title": "Management URL",
+        "type": "string",
+        "default": "http://localhost:15672",
+        "description": "RabbitMQ Management API base URL."
+      },
+      {
+        "key": "username",
+        "title": "Username",
+        "type": "string",
+        "default": "guest",
+        "description": "Management API username."
+      },
+      {
+        "key": "vhost",
+        "title": "Virtual host",
+        "type": "string",
+        "default": "",
+        "description": "Empty monitors all virtual hosts."
+      },
+      {
+        "key": "queueFilter",
+        "title": "Queue regex",
+        "type": "string",
+        "default": "",
+        "description": "Optional queue name regular expression."
+      },
+      {
+        "key": "dlqPattern",
+        "title": "Dead-letter regex",
+        "type": "string",
+        "default": "(\\.dlq|\\.dead|[-_.]dlx|[-_]dlq)$",
+        "description": "Regular expression identifying dead-letter queues."
+      },
+      {
+        "key": "pollSeconds",
+        "title": "Poll interval (seconds)",
+        "type": "integer",
+        "default": 5,
+        "description": "Seconds between refreshes.",
+        "minimum": 2,
+        "maximum": 300
+      },
+      {
+        "key": "metric",
+        "title": "Threshold metric",
+        "type": "string",
+        "default": "messages",
+        "description": "Message count used for alerts.",
+        "enum": [
+          "messages",
+          "ready",
+          "unacked"
+        ],
+        "enumLabels": [
+          "Messages",
+          "Ready",
+          "Unacked"
+        ]
+      },
+      {
+        "key": "warnAt",
+        "title": "Warning threshold",
+        "type": "integer",
+        "default": 1000,
+        "description": "Warning count; zero disables.",
+        "minimum": 0
+      },
+      {
+        "key": "dangerAt",
+        "title": "Danger threshold",
+        "type": "integer",
+        "default": 10000,
+        "description": "Danger count; zero disables.",
+        "minimum": 0
+      },
+      {
+        "key": "warnOnDlq",
+        "title": "Warn on dead letters",
+        "type": "boolean",
+        "default": true,
+        "description": "Warn when a dead-letter queue has messages."
+      },
+      {
+        "key": "warnOnStalled",
+        "title": "Warn on stalled queues",
+        "type": "boolean",
+        "default": false,
+        "description": "Warn when a nonempty queue has no consumers."
+      },
+      {
+        "key": "readOnly",
+        "title": "Read-only mode",
+        "type": "boolean",
+        "default": false,
+        "description": "Hide and refuse publish, get, purge, delete and close actions."
+      },
+      {
+        "key": "autoDetectEnv",
+        "title": "Detect broker from workspace .env",
+        "type": "boolean",
+        "default": true,
+        "description": "Read RABBITMQ_URL, AMQP_URL and similar from the focused local workspace's .env, .env.local and .env.development, and use that broker while the workspace is focused (unless a profile is pinned)."
+      },
+      {
+        "key": "notifyLevel",
+        "title": "Notify on critical / recovery",
+        "type": "boolean",
+        "default": true,
+        "description": "Desktop notification when the overall level rises to critical, and when it recovers to OK afterwards."
+      },
+      {
+        "key": "notifyDlq",
+        "title": "Notify on new dead letters",
+        "type": "boolean",
+        "default": true,
+        "description": "Desktop notification when the total number of dead-lettered messages grows."
+      },
+      {
+        "key": "notifyWatch",
+        "title": "Notify on watched queues",
+        "type": "boolean",
+        "default": true,
+        "description": "Desktop notification when a watched queue loses all consumers or crosses its own threshold."
+      },
+      {
+        "key": "mcpAllowWrites",
+        "title": "Let agents publish and redrive through the MCP server",
+        "type": "boolean",
+        "default": false,
+        "description": "When off, the rabbitmq MCP server refuses rabbitmq_publish and rabbitmq_redrive_dlq. Read-only mode refuses them too."
+      }
+    ],
+    "events": [
+      {
+        "on": "workspace.changed"
+      }
+    ],
+    "mcpServers": [
+      {
+        "name": "rabbitmq",
+        "url": "http://127.0.0.1:15690/mcp"
+      }
+    ]
+  },
+  "capabilities": [
+    {
+      "kind": "settings:own"
+    },
+    {
+      "kind": "secrets:own"
+    },
+    {
+      "kind": "storage:own"
+    },
+    {
+      "kind": "notifications:show"
+    },
+    {
+      "kind": "workspace:read"
+    }
+  ]
+}
