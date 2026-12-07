@@ -6,6 +6,8 @@ export type ClusterNodeInput = RawNode & {
   fd_total?: number
   sockets_used?: number
   sockets_total?: number
+  proc_used?: number
+  proc_total?: number
   uptime?: number
   partitions?: string[]
 }
@@ -21,8 +23,9 @@ export type ClusterNode = {
   memUsed: number; memLimit: number; memAlarm: boolean
   diskFree: number; diskLimit: number; diskAlarm: boolean
   fdUsed: number; fdTotal: number; socketsUsed: number; socketsTotal: number
+  procUsed: number; procTotal: number
   uptimeMs: number; partitions: string[]
-  leaders: number; classicQueues: number
+  leaders: number; replicas: number; classicQueues: number
 }
 export type QuorumQueue = { queue: string; vhost: string; members: string[]; online: string[] }
 export type ClusterQuorum = { total: number; underReplicated: QuorumQueue[]; leaderless: QuorumQueue[] }
@@ -44,7 +47,8 @@ export function clusterView(nodes: readonly ClusterNodeInput[], queues: readonly
     memUsed: num(n.mem_used), memLimit: num(n.mem_limit), memAlarm: n.mem_alarm === true,
     diskFree: num(n.disk_free), diskLimit: num(n.disk_free_limit), diskAlarm: n.disk_free_alarm === true,
     fdUsed: num(n.fd_used), fdTotal: num(n.fd_total), socketsUsed: num(n.sockets_used), socketsTotal: num(n.sockets_total),
-    uptimeMs: num(n.uptime), partitions: names(n.partitions), leaders: 0, classicQueues: 0
+    procUsed: num(n.proc_used), procTotal: num(n.proc_total),
+    uptimeMs: num(n.uptime), partitions: names(n.partitions), leaders: 0, replicas: 0, classicQueues: 0
   }))
   const byName = new Map(mapped.map(n => [n.name, n]))
   const quorum: ClusterQuorum = { total: 0, underReplicated: [], leaderless: [] }
@@ -57,6 +61,10 @@ export function clusterView(nodes: readonly ClusterNodeInput[], queues: readonly
     if (q.type !== 'quorum') continue
     quorum.total++
     const row: QuorumQueue = { queue: q.name ?? '', vhost: q.vhost ?? '/', members: names(q.members), online: names(q.online) }
+    for (const member of row.members) {
+      const n = byName.get(member)
+      if (n && member !== q.leader) n.replicas++
+    }
     // The overview request currently omits replication columns: absent metadata is not evidence of an outage.
     if (Array.isArray(q.members) && Array.isArray(q.online) && row.members.some(member => !row.online.includes(member)))
       quorum.underReplicated.push(row)

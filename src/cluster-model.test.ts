@@ -11,7 +11,7 @@ const balanced = [queue('orders.created', a), queue('orders.paid', b), queue('em
 test('single node normalizes health counters and counts classic and quorum queues', () => {
   const view = clusterView([{
     name: a, running: true, mem_used: 12, mem_limit: 20, disk_free: 100, disk_free_limit: 50,
-    fd_used: 4, fd_total: 20, sockets_used: 2, sockets_total: 10, uptime: 12345
+    fd_used: 4, fd_total: 20, sockets_used: 2, sockets_total: 10, uptime: 12345, proc_used: 123, proc_total: 1000
   }], [
     { name: 'orders.created', type: 'classic', node: a },
     { name: 'email.send', type: 'quorum', leader: a, members: [a], online: [a] }
@@ -19,7 +19,7 @@ test('single node normalizes health counters and counts classic and quorum queue
   assert.deepEqual(view.nodes, [{
     name: a, running: true, memUsed: 12, memLimit: 20, memAlarm: false,
     diskFree: 100, diskLimit: 50, diskAlarm: false, fdUsed: 4, fdTotal: 20,
-    socketsUsed: 2, socketsTotal: 10, uptimeMs: 12345, partitions: [], leaders: 1, classicQueues: 1
+    socketsUsed: 2, socketsTotal: 10, procUsed: 123, procTotal: 1000, uptimeMs: 12345, partitions: [], leaders: 1, replicas: 0, classicQueues: 1
   }])
   assert.deepEqual(view.quorum, { total: 1, underReplicated: [], leaderless: [] })
   assert.deepEqual(view.imbalance, { kind: 'none' })
@@ -29,6 +29,7 @@ test('single node normalizes health counters and counts classic and quorum queue
 test('three nodes with balanced quorum leaders are healthy', () => {
   const view = clusterView(nodes, balanced)
   assert.deepEqual(view.nodes.map(n => n.leaders), [1, 1, 1])
+  assert.deepEqual(view.nodes.map(n => n.replicas), [2, 2, 2])
   assert.deepEqual(view.imbalance, { kind: 'none' })
   assert.deepEqual(view.warnings, [])
 })

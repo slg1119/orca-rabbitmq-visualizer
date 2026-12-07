@@ -5,8 +5,8 @@ import { ProfileHeader, ProfileNotice, pinProfile } from './profiles'
 import { isBusy } from './common'
 import { hostOf, type Snapshot } from '../model'
 
-export const VIEWS = ['overview', 'flow', 'queues', 'exchanges', 'topology', 'connections', 'channels', 'admin'] as const
-const overflow = ['connections', 'channels', 'admin'] as const
+export const VIEWS = ['overview', 'flow', 'queues', 'exchanges', 'topology', 'connections', 'channels', 'admin', 'cluster'] as const
+const overflow = ['connections', 'channels', 'admin', 'cluster'] as const
 type OverflowTab = typeof overflow[number]
 const tabLabel = (v: string) => v.charAt(0).toUpperCase() + v.slice(1)
 type TabsProps = Parameters<typeof Tabs>[0]

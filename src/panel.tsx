@@ -11,6 +11,8 @@ import { ProfilesSection, setupProfiles } from './ui/profiles'
 import { passwordKey } from './profiles'
 import { TopologyView, loadTopology, expandTopologyOnLoad } from './ui/topology'
 import { AdminView, loadAdmin } from './ui/admin'
+import { ClusterView } from './ui/cluster'
+import type { ClusterView as ClusterData } from './cluster-model'
 import { FlowView } from './ui/flow'
 import type { Target } from './topology-model'
 import { ShellHeader, ShellTabs, ShellFooter, VIEWS } from './ui/shell'
@@ -22,6 +24,7 @@ const tab = atom('activeTab', 'overview', {persist:'plugin'})
 const interval = atom('refreshInterval', '5', {persist:'plugin'})
 const selectedQueue = atom<{vhost:string;name:string} | null>('selectedQueue',null,{persist:'plugin'})
 const selectedExchange = atom<{vhost:string;name:string} | null>('selectedExchange',null)
+const clusterData = atom<ClusterData | null>(null)
 const listData = atom<ListResult | null>('listData',null)
 const queueData = atom<QueueDetail | null>('queueData',null)
 const exchangeData = atom<ExchangeDetail | null>('exchangeData',null)
@@ -59,6 +62,13 @@ async function refresh(initial = false) {
       if (!context?.signal.aborted && generation === current) { set(updated,Date.now()); set(issue,'') }
       return
     }
+    if (view === 'cluster') {
+      const cluster = await plugin.request('rmq.cluster')
+      if (!context?.signal.aborted && generation === current) {
+        set(clusterData, cluster); set(updated, Date.now()); set(issue, '')
+      }
+      return
+    }
     const q = view === 'queues' && read(selectedQueue)
     const x = view === 'exchanges' && read(selectedExchange)
     const result = q ? await plugin.request('rmq.queue',q) :
@@ -94,7 +104,7 @@ function navigate(action:()=>void) {
   void refresh()
 }
 function changeTab(v: string) {
-  navigate(()=>{set(tab,v);resetResourceFilters();set(listData,null);set(selectedQueue,null);set(selectedExchange,null);set(selectedConnection,null);set(listSort,{column:'name',direction:'asc'})})
+  navigate(()=>{set(tab,v);set(clusterData,null);resetResourceFilters();set(listData,null);set(selectedQueue,null);set(selectedExchange,null);set(selectedConnection,null);set(listSort,{column:'name',direction:'asc'})})
 }
 function handleNavigation(value: unknown) {
   if (!value || typeof value !== 'object') return
@@ -141,7 +151,7 @@ function showSnapshot(value: Snapshot) {
 }
 /** After switching profile: views of the old broker's objects no longer apply. */
 function profileChanged() {
-  navigate(()=>{set(listData,null);set(selectedQueue,null);set(selectedExchange,null);set(selectedConnection,null);set(queueData,null);set(exchangeData,null)})
+  navigate(()=>{set(clusterData,null);set(listData,null);set(selectedQueue,null);set(selectedExchange,null);set(selectedConnection,null);set(queueData,null);set(exchangeData,null)})
 }
 async function changePassword(clear: boolean) {
   const p = read(snapshot).profile
@@ -203,6 +213,7 @@ export default function Panel() {
   const overflowTabs = {
     connections: <Tab value="connections" label="Connections">{kind==='connections'?<Stack gap="md">{listTable}{pickedConnection?<CloseConnection name={pickedConnection.name} label={pickedConnection.client || pickedConnection.name} onDone={()=>{set(selectedConnection,null);reload()}}/>:!ro && connectionRows.length?<Text muted size="xs">Select a connection to close it.</Text>:null}</Stack>:null}</Tab>,
     channels: <Tab value="channels" label="Channels">{kind==='channels'?listTable:null}</Tab>,
+    cluster: <Tab value="cluster" label="Cluster">{kind==='cluster'?<ClusterView data={read(clusterData)} failed={!!read(issue)}/>:null}</Tab>,
     admin: <Tab value="admin" label="Admin">{kind==='admin'?<AdminView profileReadOnly={!!s.profile && s.profile.kind !== "default"}/>:null}</Tab>
   }
   return <Stack gap="md">

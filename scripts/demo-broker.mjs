@@ -37,8 +37,23 @@ const overview = {
 }
 const nodes = [{
   name: 'rabbit@demo-shop-1', running: true, mem_used: 412_000_000, mem_limit: 1_600_000_000, mem_alarm: false,
-  disk_free: 48_300_000_000, disk_free_limit: 50_000_000, disk_free_alarm: false
+  disk_free: 48_300_000_000, disk_free_limit: 50_000_000, disk_free_alarm: false,
+  uptime: 5 * 86400000 + 3 * 3600000, proc_used: 1240, proc_total: 1048576
 }]
+
+// Opt-in multi-node demonstration; default screenshots still use one node.
+if (process.env.DEMO_CLUSTER === '1') {
+  nodes.push(
+    { ...nodes[0], name: 'rabbit@demo-shop-2', mem_used: 1_200_000_000, uptime: 2 * 86400000, proc_used: 980 },
+    { ...nodes[0], name: 'rabbit@demo-shop-3', running: false, uptime: 0, disk_free: 28_000_000, disk_free_alarm: true, partitions: ['rabbit@demo-shop-1'] }
+  )
+}
+queues.forEach((queue, i) => {
+  const owner = nodes[i % Math.min(nodes.length, 2)].name
+  Object.assign(queue, i % 3 === 0
+    ? { type: 'quorum', node: owner, leader: owner, members: nodes.map(n => n.name), online: nodes.filter(n => n.running).map(n => n.name) }
+    : { type: 'classic', node: owner })
+})
 
 const exchanges = [
   ['', 'direct', 0, 0], ['amq.topic', 'topic', 0, 0], ['orders', 'topic', 20.2, 20.1],
