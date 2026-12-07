@@ -213,7 +213,7 @@ export function DangerZone({ vhost, queue, messages, onPurged, onDeleted, mode }
 }
 
 /** Everything below a queue's details. */
-export function QueueActions({ vhost, queue, messages, onChanged, onDeleted }: { vhost: string; queue: string; messages: number; onChanged: () => void; onDeleted: () => void }) {
+export function QueueActions({ vhost, queue, messages, onChanged, onDeleted, hideRedrive }: { hideRedrive?: boolean; vhost: string; queue: string; messages: number; onChanged: () => void; onDeleted: () => void }) {
   const key = queueTarget(vhost, queue)
   const selected = read(selectedAction)[key]
   const choose = (mode: 'peek'|'publish'|'purge'|'delete') => { disarm(); update(selectedAction, all=>({...all,[key]:mode})) }
@@ -227,7 +227,7 @@ export function QueueActions({ vhost, queue, messages, onChanged, onDeleted }: {
     {selected === 'publish' && <PublishForm vhost={vhost} exchange="" queue={queue} onDone={onChanged}/>}
     {selected === 'peek' && <GetMessages vhost={vhost} queue={queue}/>}
     {(selected === 'purge' || selected === 'delete') && <DangerZone vhost={vhost} queue={queue} messages={messages} onPurged={onChanged} onDeleted={onDeleted} mode={selected}/>}
-    <Redrive vhost={vhost} queue={queue} onDone={onChanged}/>
+    {!hideRedrive && <Redrive vhost={vhost} queue={queue} onDone={onChanged}/>}
   </Stack>
 }
 

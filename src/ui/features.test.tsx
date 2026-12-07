@@ -1,6 +1,6 @@
 import { assert, mockHost, mount, test } from 'orca/testing'
 import * as panel from '../panel'
-import { healthy, jobsDetail } from '../fixtures'
+import { healthy, warning, jobsDetail } from '../fixtures'
 import type { PublishRequest, PeekResult } from '../actions'
 import type { RedriveRequest } from '../message-tools'
 
@@ -130,4 +130,28 @@ test('the filter narrows message cards and export saves the matches after a pres
     assert.deepEqual(view.errors, [])
     assert.deepEqual(view.refusals, [])
   } finally { await view.unmount() }
+})
+
+test('opening a DLQ loads reasons and confirms moving to a same-vhost queue', async () => {
+  const calls: unknown[] = [], moves: unknown[] = []
+  const dlq = {...jobsDetail,name:'jobs.dlq',messages:20,consumers:0}
+  const view = await mount(panel,{host:host({
+    'rmq.snapshot':()=>warning,'rmq.refresh':()=>warning,'rmq.queue':()=>dlq,
+    'rmq.dlqSummary':(input:unknown)=>{calls.push(input);return {reasons:[{reason:'rejected',count:12}],sources:[{queue:'jobs',exchange:'',routingKeys:[],count:12}],oldest:Date.UTC(2026,0,1),newest:null,total:12}},
+    'rmq.redriveTargets':()=>({queues:['jobs'],suggested:'jobs',reason:'name',shovel:false}),
+    'rmq.moveMessages':(input:unknown)=>{moves.push(input);return {moved:10,failed:0,returned:0,method:'republish'}}
+  })})
+  try {
+    await view.select({label:'RabbitMQ views'},'queues')
+    await view.press({type:'Button',text:'jobs.dlq'})
+    assert.deepEqual(calls,[{vhost:'/',queue:'jobs.dlq'}])
+    assert.ok(view.find({text:'rejected'}))
+    await view.toggle({label:'Move to…'})
+    await view.select({label:'Destination queue'},'jobs')
+    await view.press({type:'Button',text:'Move to…'})
+    assert.equal(moves.length,0)
+    await view.press({type:'Button',text:'Confirm move 10 messages to jobs'})
+    assert.deepEqual(moves,[{vhost:'/',source:'jobs.dlq',destination:'jobs',count:10}])
+    assert.ok(view.find({text:'Moved 10 messages to jobs.'}))
+  } finally {await view.unmount()}
 })
