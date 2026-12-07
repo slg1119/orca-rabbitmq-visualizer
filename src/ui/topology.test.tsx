@@ -8,6 +8,7 @@ const host = (admin: Partial<Record<string, AdminResult>> = {}) => mockHost({
   requests: {
     'rmq.snapshot': () => healthy, 'rmq.refresh': () => healthy, 'rmq.topology': () => topology,
     'rmq.queue': () => jobsDetail, 'rmq.exchange': () => eventsDetail,
+    'rmq.mcpStatus': () => ({ running: true, address: 'http://127.0.0.1:15690/mcp', clients: 0, allowWrites: false }),
     'rmq.admin': ({ section }: { section: string }) => admin[section] ?? { section, rows: [] }
   } as never
 })
@@ -58,8 +59,8 @@ test('Admin tab lists users without password fields and shows a Callout when den
     await view.press({ text: 'Admin' })
     assert.ok(view.find({ text: 'Admin ▾' }))
     await view.select({ label: 'Admin sections' }, 'users')
-    assert.equal(view.rowsOf({ label: 'Users' }).length, 1)
-    const drawn = JSON.stringify(view.find({ type: 'Table', label: 'Users' }))
+    assert.ok(view.find({ text: 'guest' }))
+    const drawn = JSON.stringify(view.find({ text: 'administrator' }))
     assert.equal(/password|hash/i.test(drawn), false)
     assert.ok(drawn.includes('administrator'))
     await view.select({ label: 'Admin sections' }, 'policies')

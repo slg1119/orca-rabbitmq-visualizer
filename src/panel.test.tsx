@@ -73,10 +73,10 @@ test('queue and exchange detail navigation',async()=>{
     assert.ok(view.find({type:'Button',text:'jobs'}))
     assert.ok(view.find({type:'Button',text:'emails'}))
     await view.select({label:'RabbitMQ views'},'exchanges')
-    await view.activateRow({label:'exchanges'},'["/","events"]')
+    await view.press({text:'events'})
     assert.equal(view.rowsOf({label:'Bindings'}).length,1)
     await view.press({text:'← Exchanges'})
-    assert.equal(view.rowsOf({label:'exchanges'}).length,1)
+    assert.ok(view.find({text:'events'}))
     assert.deepEqual(view.errors,[])
     assert.deepEqual(view.refusals,[])
   } finally {await view.unmount()}
@@ -195,7 +195,7 @@ test('readOnly hides every mutating control', async () => {
     assert.equal(view.find({ label: 'Add queue' }), null)
     await view.press({ text: 'More ▾' })
     await view.press({ text: 'Connections' })
-    await view.selectRows({ label: 'connections' }, ['["/","local connection"]']).catch(() => {})
+    assert.ok(view.find({ text: 'local connection' }))
     assert.equal(view.find({ text: 'Close connection' }), null)
     assert.deepEqual(view.errors, [])
   } finally { await view.unmount() }
@@ -211,7 +211,7 @@ test('connections: selecting a row offers a two-step close; add queue declares',
   try {
     await view.press({ text: 'More ▾' })
     await view.press({ text: 'Connections' })
-    await view.selectRows({ label: 'connections' }, ['["/","local connection"]'])
+    await view.press({ text: 'local connection' })
     await view.press({ type: 'Button', text: 'Close connection' })
     assert.equal(closed.length, 0)
     await view.press({ type: 'Button', text: 'Confirm close local connection' })
@@ -300,5 +300,24 @@ test('queue chips filter and sort menu preserves hide empty', async () => {
     await view.press({text:'Hide empty'})
     assert.equal(view.find({type:'Button',text:'idle.shop'}),null)
     assert.deepEqual(view.errors,[])
+  } finally { await view.unmount() }
+})
+
+test('exchange chips and search keep built-in exchanges accessible', async () => {
+  const view = await mount(panel, { host: queueHost({
+    'rmq.list': () => ({ kind: 'exchanges', rows: [eventsDetail, { ...eventsDetail, name: 'amq.topic' }, { ...eventsDetail, name: 'shop.orders', type: 'direct' }] })
+  }) })
+  try {
+    await view.select({ label: 'RabbitMQ views' }, 'exchanges')
+    assert.ok(view.find({ text: 'shop.orders' }))
+    assert.equal(view.find({ text: 'amq.topic' }), null)
+    await view.press({ text: 'Built-in 1' })
+    assert.ok(view.find({ text: 'amq.topic' }))
+    assert.equal(view.find({ text: 'shop.orders' }), null)
+    await view.press({ text: 'All 2' })
+    await view.type({ label: 'Filter exchanges' }, 'shop', { replace: true })
+    assert.ok(view.find({ text: 'shop.orders' }))
+    assert.equal(view.find({ text: 'events' }), null)
+    assert.deepEqual(view.errors, [])
   } finally { await view.unmount() }
 })

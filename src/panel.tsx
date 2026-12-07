@@ -16,6 +16,7 @@ import type { Target } from './topology-model'
 import { ShellHeader, ShellTabs, ShellFooter, VIEWS } from './ui/shell'
 import { KitBox } from './ui/kit'
 import { QueuesList } from './ui/queues'
+import { ResourceList, resetResourceFilters } from './ui/resource-list'
 
 const tab = atom('activeTab', 'overview', {persist:'plugin'})
 const interval = atom('refreshInterval', '5', {persist:'plugin'})
@@ -93,7 +94,7 @@ function navigate(action:()=>void) {
   void refresh()
 }
 function changeTab(v: string) {
-  navigate(()=>{set(tab,v);set(listData,null);set(selectedQueue,null);set(selectedExchange,null);set(selectedConnection,null);set(listSort,{column:'name',direction:'asc'})})
+  navigate(()=>{set(tab,v);resetResourceFilters();set(listData,null);set(selectedQueue,null);set(selectedExchange,null);set(selectedConnection,null);set(listSort,{column:'name',direction:'asc'})})
 }
 function handleNavigation(value: unknown) {
   if (!value || typeof value !== 'object') return
@@ -107,7 +108,7 @@ function handleNavigation(value: unknown) {
 /** Opens a queue or exchange detail from another tab (Topology). */
 function openTarget(t: Target) {
   navigate(()=>{
-    set(listData,null);set(selectedConnection,null);set(listSort,{column:'name',direction:'asc'})
+    resetResourceFilters();set(listData,null);set(selectedConnection,null);set(listSort,{column:'name',direction:'asc'})
     if (t.kind==='queue') {set(tab,'queues');set(selectedExchange,null);set(selectedQueue,{vhost:t.vhost,name:t.name});set(queueData,null)}
     else {set(tab,'exchanges');set(selectedQueue,null);set(selectedExchange,{vhost:t.vhost,name:t.name});set(exchangeData,null)}
   })
@@ -185,14 +186,6 @@ export default function Panel() {
   const s = read(snapshot)
   const list = read(listData)
   const kind = read(tab)
-  const listRows = list?.kind === kind ? list.rows : []
-  const listColumns = kind === 'connections' ? ['name','user','vhost','peer','client','state','channels','protocol','recvRate','sendRate','connectedAt'] :
-    kind === 'channels' ? ['name','user','vhost','connection','state','consumers','prefetch','unacked','publishRate','deliverRate','ackRate'] :
-    ['name','vhost','type','durable','autoDelete','internal','inRate','outRate']
-  const orderedList = [...listRows].sort((a,b)=>{
-    const sort = read(listSort), x = (a as Record<string,unknown>)[sort.column], y = (b as Record<string,unknown>)[sort.column]
-    return (typeof x==='number' && typeof y==='number' ? x-y : String(x).localeCompare(String(y))) * (sort.direction==='asc'?1:-1)
-  })
   const openExchange = (key:string) => {
     if (list?.kind !== 'exchanges') return
     const x = list.rows.find(r=>JSON.stringify([r.vhost,r.name])===key)
@@ -206,19 +199,11 @@ export default function Panel() {
     if (kind==='connections') { disarm(); set(selectedConnection,key ?? null) }
     else if (key) openExchange(key)
   }
-  const listTable = <Table label={kind} columns={listColumns.map((key,i)=>({key,label:key.replace(/([A-Z])/g,' $1').replace(/^./,c=>c.toUpperCase()),sortable:true,hideBelow:i>4?'md':undefined}))}
-    rows={orderedList.map(r=>{
-      const cells: Record<string,string|number|boolean|null> = {}
-      for (const key of listColumns) {
-        const v = (r as Record<string,unknown>)[key]
-        cells[key] = key==='name' && kind==='exchanges' && !v ? '(AMQP default)' : typeof v==='number'||typeof v==='boolean'||typeof v==='string' ? v : null
-      }
-      return {key:JSON.stringify(['vhost' in r ? r.vhost : '',r.name]),cells}
-    })} sort={read(listSort)} onSortChange={v=>set(listSort,v)} selectionMode={pickable?'single':'none'} selected={kind==='connections' && pickedConnection ? [JSON.stringify([pickedConnection.vhost,pickedConnection.name])] : undefined} onSelectionChange={({keys})=>onListSelection(keys[0])} onRowAction={({key})=>onListSelection(key)} loading={read(busy) && !listRows.length} emptyText="No rows." maxHeight="lg"/>
+  const listTable = <ResourceList kind={kind} list={list} busy={read(busy)} sort={read(listSort)} onSort={v=>set(listSort,v)} onPick={pickable?onListSelection:undefined} selected={read(selectedConnection)}/>
   const overflowTabs = {
     connections: <Tab value="connections" label="Connections">{kind==='connections'?<Stack gap="md">{listTable}{pickedConnection?<CloseConnection name={pickedConnection.name} label={pickedConnection.client || pickedConnection.name} onDone={()=>{set(selectedConnection,null);reload()}}/>:!ro && connectionRows.length?<Text muted size="xs">Select a connection to close it.</Text>:null}</Stack>:null}</Tab>,
     channels: <Tab value="channels" label="Channels">{kind==='channels'?listTable:null}</Tab>,
-    admin: <Tab value="admin" label="Admin">{kind==='admin'?<AdminView/>:null}</Tab>
+    admin: <Tab value="admin" label="Admin">{kind==='admin'?<AdminView profileReadOnly={!!s.profile && s.profile.kind !== "default"}/>:null}</Tab>
   }
   return <Stack gap="md">
     <ShellHeader snapshot={s} interval={read(interval)} onInterval={v=>{set(interval,v);if(v!=='0') void refresh()}} busy={read(busy)} refresh={()=>refresh()} onProfileChanged={profileChanged} url={read(url)}/>

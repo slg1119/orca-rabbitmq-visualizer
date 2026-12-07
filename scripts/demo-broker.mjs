@@ -40,10 +40,48 @@ const nodes = [{
   disk_free: 48_300_000_000, disk_free_limit: 50_000_000, disk_free_alarm: false
 }]
 
+const exchanges = [
+  ['', 'direct', 0, 0], ['amq.topic', 'topic', 0, 0], ['orders', 'topic', 20.2, 20.1],
+  ['events', 'fanout', 22, 44], ['inventory', 'direct', 8, 8], ['notify', 'topic', 4.5, 4.5],
+  ['search', 'direct', 2.5, 2.5], ['dlx', 'fanout', .3, .3]
+].map(([name, type, incoming, outgoing]) => ({ name, vhost: '/', type, durable: true,
+  message_stats: { publish_in_details: rate(incoming), publish_out_details: rate(outgoing) } }))
+const connections = [
+  ['order-api', 'orders', 2, 14000, 0], ['checkout-web', 'orders', 1, 6200, 0],
+  ['order-worker-1', 'orders', 1, 0, 4600], ['order-worker-2', 'orders', 1, 0, 4500],
+  ['order-worker-3', 'orders', 1, 0, 4100], ['inventory-svc', 'inventory', 3, 8000, 8100],
+  ['analytics-sdk', 'events', 1, 22000, 0], ['analytics-etl', 'events', 1, 0, 21600],
+  ['mailer', 'notify', 2, 0, 4500], ['indexer', 'search', 1, 0, 2500], ['legacy-cron', 'guest', 0, 0, 0]
+].map(([client, user, channels, incoming, outgoing], i) => ({ name: `10.0.4.${i+12}:51212 -> 10.0.1.5:5672`, user, vhost: '/',
+  peer_host: `10.0.4.${i+12}`, peer_port: 51212, channels, client_properties: { connection_name: client },
+  state: client === 'indexer' ? 'flow' : 'running', protocol: 'AMQP 0-9-1',
+  recv_oct_details: rate(incoming), send_oct_details: rate(outgoing), idle_since: client === 'legacy-cron' ? new Date(Date.now()-7200000).toISOString() : undefined }))
+const channels = [
+  ['order-worker-1', 50, 9, 1, 4.6], ['order-worker-2', 50, 8, 1, 4.5], ['order-worker-3', 50, 1, 1, 4.1],
+  ['analytics-etl', 15, 13, 1, 21.6], ['inventory-svc', 10, 8, 1, 8.1], ['indexer', 10, 7, 1, 2.5],
+  ['mailer', 5, 2, 2, 4.5], ['order-api', 0, 0, 0, 14], ['checkout-web', 0, 0, 0, 6.2], ['analytics-sdk', 0, 0, 0, 22]
+].map(([client, prefetch, unacked, consumers, r]) => {
+  const connection = connections.find(c => c.client_properties.connection_name === client)
+  return { name: `${client} (1)`, user: connection.user, vhost: '/', connection_details: { name: connection.name },
+    state: 'running', prefetch_count: prefetch, messages_unacknowledged: unacked, consumer_count: consumers,
+    message_stats: prefetch ? { ack_details: rate(r) } : { publish_details: rate(r) } }
+})
+const vhosts = ['/', 'staging'].map(name => {
+  const rows = queues.filter(q => q.vhost === name)
+  return { name, messages: rows.reduce((n,q)=>n+q.messages,0), messages_ready: rows.reduce((n,q)=>n+q.messages_ready,0), messages_unacknowledged: rows.reduce((n,q)=>n+q.messages_unacknowledged,0), default_queue_type: 'classic' }
+})
+const users = [{ name: 'admin', tags: ['administrator'] }, { name: 'monitoring', tags: ['monitoring'] }, { name: 'app-orders', tags: [] }, { name: 'app-events', tags: [] }, { name: 'guest', tags: ['administrator'] }]
+const policies = [{ name: 'orders-dlx', vhost: '/', pattern: '^orders\\.', 'apply-to': 'queues', priority: 0, definition: { 'dead-letter-exchange': 'dlx', 'max-length': 10000 } }, { name: 'dlq-ttl', vhost: '/', pattern: '\\.dlq$', 'apply-to': 'queues', priority: 0, definition: { 'message-ttl': 604800000 } }]
 const routes = {
   '/api/overview': () => overview,
   '/api/queues': () => queues,
-  '/api/nodes': () => nodes
+  '/api/nodes': () => nodes,
+  '/api/exchanges': () => exchanges,
+  '/api/connections': () => connections,
+  '/api/channels': () => channels,
+  '/api/vhosts': () => vhosts,
+  '/api/users': () => users,
+  '/api/policies': () => policies
 }
 
 createServer((req, res) => {
