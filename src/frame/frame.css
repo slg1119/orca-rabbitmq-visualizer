@@ -482,3 +482,10 @@ html.light { --d-topo-topic: #7046bd; --d-topo-direct: #2766b2; }
 
 .d-topo-cycle .d-action-copy::before { width: 12px; height: 11px; border-radius: 0; clip-path: polygon(50% 0, 100% 100%, 0 100%); }
 .d-topo-exchange > .o-row > .o-btn { flex: none; width: 16px; height: 24px; padding: 0; }
+
+/* Queue detail */
+.d-detail-summary { padding-bottom: 12px !important; border-bottom: 1px solid var(--d-divider); }
+.d-detail-depth > .o-text:first-child { font-size: 30px; line-height: 1.15; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+.d-queue-detail .d-stat { min-width: 0; }
+.d-detail-title .o-h { font-size: 17px; line-height: 1.25; letter-spacing: -.01em; }
+.d-queue-actions > .d-button:nth-child(3) { margin-inline-start: auto; }

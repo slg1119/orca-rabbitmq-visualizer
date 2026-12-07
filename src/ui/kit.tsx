@@ -6,10 +6,10 @@ import { smoothPath } from './chart-path'
 
 export type KitTone = 'neutral' | 'accent' | 'success' | 'warning' | 'danger'
 type Press = () => unknown
-type LayoutProps = Parameters<typeof Box>[0] & { className?: string; onRowPress?: Press; onMenuDismiss?: Press }
+type LayoutProps = Parameters<typeof Box>[0] & { className?: string; tooltip?: string; onRowPress?: Press; onMenuDismiss?: Press }
 type ChartProps = { width: number; height: number; paths: { line: string; area?: string; tone: KitTone }[]; label: string; compact?: boolean }
 const frame = orca as unknown as { KitBox?: (props: LayoutProps) => OrcaNode; ChartSvg?: (props: ChartProps) => OrcaNode }
-export const KitBox = frame.KitBox ?? (({ className: _, onRowPress: _row, onMenuDismiss: _menu, ...props }: LayoutProps) => <Box {...props}/>)
+export const KitBox = frame.KitBox ?? (({ className: _, tooltip: _tooltip, onRowPress: _row, onMenuDismiss: _menu, ...props }: LayoutProps) => <Box {...props}/>)
 function Chart(props: ChartProps) {
   return frame.ChartSvg ? <frame.ChartSvg {...props}/> : <Text size="xs" muted>{props.label}</Text>
 }
@@ -20,8 +20,8 @@ export function SectionHeader({ title, aside }: { title: string; aside?: OrcaNod
   </KitBox>
 }
 
-export function Badge({ tone = 'neutral', children }: { tone?: KitTone; children?: OrcaNode }) {
-  return <KitBox className="d-badge" direction="row"><CatalogBadge tone={tone}>{children}</CatalogBadge></KitBox>
+export function Badge({ tone = 'neutral', children, tooltip }: { tone?: KitTone; children?: OrcaNode; tooltip?: string }) {
+  return <KitBox className="d-badge" direction="row" tooltip={tooltip}><CatalogBadge tone={tone}>{children}</CatalogBadge></KitBox>
 }
 
 export function Button({ variant = 'secondary', size = 'sm', ...props }: Omit<Parameters<typeof CatalogButton>[0], 'variant'> & { variant?: 'primary' | 'secondary' | 'danger' }) {
@@ -104,4 +104,8 @@ export function MenuButton({ label, icon, id, items, accessibleLabel, disabled }
       {items.map(item => <CatalogButton variant="ghost" size="sm" icon={item.checked ? 'check' : undefined} disabled={item.disabled} onPress={() => { set(activeMenu, null); return item.onPress() }}>{item.label}</CatalogButton>)}
     </KitBox>}
   </KitBox>
+}
+
+export function QueueActionRow({actions}: {actions: {label:string; variant?: 'primary'|'secondary'|'danger'; onPress: Press}[]}) {
+  return <KitBox className="d-queue-actions" direction="row" wrap gap="xs">{actions.map(action=><Button variant={action.variant} onPress={action.onPress}>{action.label}</Button>)}</KitBox>
 }

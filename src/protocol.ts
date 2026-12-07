@@ -3,6 +3,9 @@ import type { ListKind, ListResult, QueueDetail, ExchangeDetail } from './consol
 import type { PublishRequest, PublishResult, PeekRequest, PeekResult, PurgeRequest, DeleteQueueRequest, DeclareQueueRequest, CloseConnectionRequest, Ok } from './actions'
 declare module 'orca' {
   interface PluginRequests {
+    // Optional IDE host requests; unsupported hosts reject them.
+    'ide.capabilities': { output: { capabilities: string[] } }
+    'ide.findUsages': { input: { name: string }; output: unknown }
     'rmq.list': { input: { kind: ListKind }; output: ListResult }
     'rmq.queue': { input: { vhost: string; name: string }; output: QueueDetail }
     'rmq.exchange': { input: { vhost: string; name: string }; output: ExchangeDetail }
