@@ -143,6 +143,23 @@ export const getQueue = (c: Config, p: string, vhost: string, queue: string) =>
 export const listQueueBindings = (c: Config, p: string, vhost: string, queue: string) =>
   list<Record<string, unknown>>(c, p, `/api/queues/${v(vhost)}/${n(queue)}/bindings`)
 
+export const getVhost = (c: Config, p: string, vhost: string) =>
+  api<Record<string, unknown>>(c, p, 'GET', `/api/vhosts/${v(vhost)}`)
+
+/** Sets a vhost's tracing flag, sending its description, tags and default queue type back unchanged. */
+export async function setVhostTracing(c: Config, p: string, vhost: string, tracing: boolean): Promise<void> {
+  const info = await getVhost(c, p, vhost)
+  const meta = info.metadata && typeof info.metadata === 'object' ? info.metadata as Record<string, unknown> : {}
+  const body: Record<string, unknown> = { tracing }
+  const description = info.description ?? meta.description
+  const tags = info.tags ?? meta.tags
+  if (typeof description === 'string') body.description = description
+  if (Array.isArray(tags)) body.tags = tags.join(',')
+  else if (typeof tags === 'string') body.tags = tags
+  if (typeof info.default_queue_type === 'string') body.default_queue_type = info.default_queue_type
+  await api(c, p, 'PUT', `/api/vhosts/${v(vhost)}`, body)
+}
+
 export const getExchange = (c: Config, p: string, vhost: string, exchange: string) =>
   api<Record<string, unknown>>(c, p, 'GET', `/api/exchanges/${v(vhost)}/${n(exchange || 'amq.default')}`)
 
