@@ -1,5 +1,5 @@
-import { atom, read, set, plugin, settings, secrets, Stack, Row, Heading, Text, Button, Input, Switch, Table, Callout, Collapsible, Skeleton, KeyValue, Tab, type PanelContext, type TableSort } from 'orca'
-import { DEFAULT_CONFIG, emptySnapshot, errorSnapshot, formatRate, type Snapshot, type QueueRow } from './model'
+import { atom, read, set, plugin, settings, secrets, Stack, Row, Text, Button, Input, Table, Callout, Collapsible, Skeleton, KeyValue, Tab, type PanelContext, type TableSort } from 'orca'
+import { DEFAULT_CONFIG, emptySnapshot, errorSnapshot, type Snapshot } from './model'
 
 import type { ListResult, ListKind, QueueDetail, ExchangeDetail } from './console-model'
 import { QueueDetails, ExchangeDetails } from './ui/details'
@@ -15,6 +15,7 @@ import { FlowView } from './ui/flow'
 import type { Target } from './topology-model'
 import { ShellHeader, ShellTabs, ShellFooter, VIEWS } from './ui/shell'
 import { KitBox } from './ui/kit'
+import { QueuesList } from './ui/queues'
 
 const tab = atom('activeTab', 'overview', {persist:'plugin'})
 const interval = atom('refreshInterval', '5', {persist:'plugin'})
@@ -34,9 +35,6 @@ let previousVisible = false
 const listKinds = ['connections','channels','exchanges']
 const snapshot = atom<Snapshot>('snapshot', emptySnapshot(DEFAULT_CONFIG.url))
 const queueHistory = atom(emptyQueueHistory())
-const filter = atom('filter', '', { persist: 'plugin' })
-const hideEmpty = atom('hideEmpty', false, { persist: 'plugin' })
-const sort = atom<TableSort>('sort', { column: 'ready', direction: 'desc' }, { persist: 'plugin' })
 const password = atom('')
 const url = atom(DEFAULT_CONFIG.url)
 const username = atom(DEFAULT_CONFIG.username)
@@ -183,29 +181,8 @@ export function setup(ctx: PanelContext) {
   return () => { clearInterval(timer); disposeActions() }
 }
 
-const columns = [
-  { key: 'name', label: 'Queue', minWidth: 'md', sortable: true },
-  { key: 'vhost', label: 'Vhost', hideBelow: 'md', sortable: true },
-  { key: 'ready', label: 'Ready', align: 'end', sortable: true },
-  { key: 'unacked', label: 'Unacked', align: 'end', sortable: true },
-  { key: 'consumers', label: 'Consumers', align: 'end', sortable: true },
-  { key: 'publishRate', label: 'In/s', hideBelow: 'sm', align: 'end', sortable: true },
-  { key: 'deliverRate', label: 'Out/s', hideBelow: 'sm', align: 'end', sortable: true }
-] as const
-
 export default function Panel() {
   const s = read(snapshot)
-  const order = read(sort)
-  const term = read(filter).toLowerCase()
-  const rows = s.queues.filter(q => (!read(hideEmpty) || q.messages > 0) && (q.name.toLowerCase().includes(term) || q.vhost.toLowerCase().includes(term)))
-    .sort((a,b) => {
-      const x = a[order.column as keyof QueueRow], y = b[order.column as keyof QueueRow]
-      return (typeof x === 'number' && typeof y === 'number' ? x-y : String(x).localeCompare(String(y))) * (order.direction === 'asc' ? 1 : -1)
-    })
-  const openQueue = (key: string) => {
-    const q = rows.find(r=>r.key===key)
-    if (q) navigate(()=>{set(selectedQueue,{vhost:q.vhost,name:q.name});set(queueData,null)})
-  }
   const list = read(listData)
   const kind = read(tab)
   const listRows = list?.kind === kind ? list.rows : []
@@ -253,12 +230,8 @@ export default function Panel() {
     </Tab>
     <Tab value="flow" label="Flow">{kind==='flow'?<FlowView/>:null}</Tab>
     <Tab value="queues" label="Queues">{kind==='queues' ? read(selectedQueue) ? <Stack gap="md"><Button variant="ghost" onPress={()=>navigate(()=>set(selectedQueue,null))}>← Queues</Button>{read(queueData)?<Stack gap="md"><QueueDetails detail={read(queueData)!}/>{ro?null:<QueueActions vhost={read(queueData)!.vhost} queue={read(queueData)!.name} messages={read(queueData)!.messages} onChanged={reload} onDeleted={()=>navigate(()=>{set(selectedQueue,null);set(queueData,null)})}/>}</Stack>:read(issue)?null:<Skeleton shape="block" label="Loading queue"/>}</Stack>:<Stack gap="md">
-      <Heading level={2}>Queues</Heading>
+      <QueuesList snapshot={s} history={read(queueHistory).queues} onOpen={(vhost,name)=>openTarget({kind:'queue',vhost,name})}/>
       {ro?null:<AddQueue onDone={reload}/>}
-      <Input label="Filter queues" type="search" value={read(filter)} onChange={v => set(filter,v)}/>
-      <Switch label="Hide empty" checked={read(hideEmpty)} onChange={v => set(hideEmpty,v)}/>
-      <Text muted size="xs">{rows.length} of {s.queueCount} queues</Text>
-      <Table label="Queues" columns={[...columns]} rows={rows.map(q => ({key:q.key,cells:{name:q.name+(q.isDlq?' (DLQ)':''),vhost:q.vhost,ready:q.ready,unacked:q.unacked,consumers:q.consumers,publishRate:formatRate(q.publishRate),deliverRate:formatRate(q.deliverRate)}}))} sort={order} onSortChange={v => set(sort,v)} emptyText="No matching queues." maxHeight="lg" selectionMode="single" onSelectionChange={({keys})=>openQueue(keys[0])} onRowAction={({key})=>openQueue(key)}/>
     </Stack>:null}</Tab>
     <Tab value="exchanges" label="Exchanges">{kind==='exchanges' ? read(selectedExchange) ? <Stack gap="md"><Button variant="ghost" onPress={()=>navigate(()=>set(selectedExchange,null))}>← Exchanges</Button>{read(exchangeData)?<Stack gap="md"><ExchangeDetails detail={read(exchangeData)!}/>{ro?null:read(exchangeData)!.internal?<Text muted size="xs">Internal exchanges do not accept published messages.</Text>:<PublishForm vhost={read(exchangeData)!.vhost} exchange={read(exchangeData)!.name} onDone={reload}/>}</Stack>:read(issue)?null:<Skeleton shape="block" label="Loading exchange"/>}</Stack>:listTable:null}</Tab>
     <Tab value="topology" label="Topology">{kind==='topology'?<TopologyView onOpen={openTarget} failed={!!read(issue)}/>:null}</Tab>

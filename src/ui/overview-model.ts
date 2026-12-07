@@ -1,5 +1,6 @@
 import { DEFAULT_CONFIG, formatInt, formatRate, METRIC_LABEL, type Snapshot, type HistoryPoint, type QueueRow } from '../model'
 import type { KitTone } from './kit'
+import { estimateDrain, formatDrain, type DrainSample } from '../drain-model'
 
 export type HeroSummary = { status: string; tone: KitTone; headline: string; detail: string }
 export function heroSummary(s: Snapshot, history: readonly HistoryPoint[] = s.history): HeroSummary {
@@ -60,7 +61,12 @@ export function attentionItems(s: Snapshot): AttentionItem[] {
   return result
 }
 
-export type QueueHistory = { profile: string; at: number; queues: Record<string, number[]> }
+export type QueueSample = DrainSample & { messages: number }
+export type QueueHistory = { profile: string; at: number; queues: Record<string, QueueSample[]> }
+export function drainText(samples: readonly QueueSample[], now: number): string {
+  const estimate = estimateDrain(samples, now)
+  return estimate.kind === 'steady' || estimate.kind === 'unknown' ? '' : formatDrain(estimate)
+}
 export const emptyQueueHistory = (): QueueHistory => ({ profile: '', at: -1, queues: {} })
 /** Keep only queues visible in the current snapshot, at most 60 samples apiece, and never mix brokers. */
 export function appendQueueHistory(previous: QueueHistory, s: Snapshot): QueueHistory {
@@ -68,6 +74,6 @@ export function appendQueueHistory(previous: QueueHistory, s: Snapshot): QueueHi
   const profile = JSON.stringify([s.profile?.id ?? '', s.url])
   const old = previous.profile === profile ? previous : emptyQueueHistory()
   if (old.at >= s.fetchedAt) return old
-  const queues: Record<string, number[]> = Object.fromEntries(s.queues.map(q => [q.key, [...(old.queues[q.key] ?? []), q.messages].slice(-60)]))
+  const queues: Record<string, QueueSample[]> = Object.fromEntries(s.queues.map(q => [q.key, [...(old.queues[q.key] ?? []), { t: s.fetchedAt, messages: q.messages, ready: q.ready, unacked: q.unacked, publishRate: q.publishRate, deliverRate: q.deliverRate }].slice(-60)]))
   return { profile, at: s.fetchedAt, queues }
 }

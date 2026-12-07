@@ -1,6 +1,6 @@
 import { assert, test } from 'orca/testing'
 import { healthy, warning } from '../fixtures'
-import { appendQueueHistory, attentionItems, emptyQueueHistory, heroSummary, queueThreshold } from './overview-model'
+import { appendQueueHistory, drainText, attentionItems, emptyQueueHistory, heroSummary, queueThreshold } from './overview-model'
 import { DEFAULT_CONFIG, summarize } from '../model'
 
 test('hero summary follows health level and only recent history', () => {
@@ -36,8 +36,18 @@ test('queue history retains 60 samples, deduplicates timestamps and resets per p
   let h = emptyQueueHistory()
   for (let i=0;i<65;i++) h=appendQueueHistory(h,{...healthy,fetchedAt:i,queues:[{...healthy.queues[0],messages:i}]})
   assert.equal(h.queues['/|jobs'].length,60)
-  assert.equal(h.queues['/|jobs'][0],5)
+  assert.equal(h.queues['/|jobs'][0].messages,5)
   assert.equal(appendQueueHistory(h,{...healthy,fetchedAt:64}),h)
   const switched=appendQueueHistory(h,{...healthy,url:'http://fictional-broker',fetchedAt:65})
-  assert.deepEqual(switched.queues['/|jobs'],[35])
+  assert.deepEqual(switched.queues['/|jobs'].map(p=>p.messages),[35])
+})
+
+test('queue history records depth and rates for drain estimates', () => {
+  let h = emptyQueueHistory()
+  const q = healthy.queues[0]
+  for (let i=0;i<3;i++) h=appendQueueHistory(h,{...healthy,fetchedAt:60_000*i,queues:[{...q,messages:35-i*10,ready:30-i*10,unacked:5,publishRate:0,deliverRate:1/6}]})
+  const samples=h.queues[q.key]
+  assert.deepEqual(samples.map(p=>[p.t,p.ready,p.unacked,p.deliverRate]),[[0,30,5,1/6],[60_000,20,5,1/6],[120_000,10,5,1/6]])
+  assert.equal(drainText(samples,120_000),'empty in ~2 min')
+  assert.equal(drainText(samples.slice(0,1),0),'')
 })

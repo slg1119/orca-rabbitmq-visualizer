@@ -10,7 +10,7 @@ const host = (extra: Record<string, (input: never) => unknown> = {}, results: Re
 })
 async function openJobs(view: Awaited<ReturnType<typeof mount>>) {
   await view.select({ label: 'RabbitMQ views' }, 'queues')
-  await view.activateRow({ label: 'Queues' }, '/|jobs')
+  await view.press({type:'Button',text:'jobs'})
 }
 
 test('redrive loads the detected target and needs a two-step confirm', async () => {

@@ -36,7 +36,7 @@ function broker(settings: Record<string, boolean> = {}) {
 
 async function openJobs(view: Awaited<ReturnType<typeof mount>>) {
   await view.select({ label: 'RabbitMQ views' }, 'queues')
-  await view.activateRow({ label: 'Queues' }, '/|jobs')
+  await view.press({type:'Button',text:'jobs'})
 }
 
 test('the Live tap section starts, polls into a newest-first feed, filters, expands and stops when closed', async () => {
