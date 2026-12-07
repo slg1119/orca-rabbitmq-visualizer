@@ -1,20 +1,18 @@
 import { Stack, Row, Text, Progress, Skeleton } from 'orca'
 import { atom, read, set } from 'orca'
-import { formatRate, formatBytes, formatInt, plural, type Snapshot, type TrendRangeId, type QueueRow, TREND_RANGES } from '../model'
+import { formatRate, formatBytes, formatInt, plural, type Snapshot, type TrendRangeId, TREND_RANGES } from '../model'
 import { WatchedQueues } from './watchlist'
 import { ActionRow, AreaChart, Badge, HeroCard, KitBox, ListRow, MenuButton, SectionHeader, Spark } from './kit'
-import { attentionItems, heroSummary, queueThreshold } from './overview-model'
+import { attentionItems, heroSummary, queueThreshold, drainText, type QueueSample } from './overview-model'
 
 export const trendRange = atom<TrendRangeId>('trendRange', '1h', { persist: 'plugin' })
 const ranges = [{value:'5m',label:'Last 5 minutes'}, {value:'1h',label:'Last hour'}, {value:'24h',label:'Last 24 hours'}]
-/** Reserved for the drain estimate integration; empty until the drain model is available. */
-export function drainText(_queue: QueueRow): string { return '' }
 
 function ThinBar({ label, value, alarm }: { label: string; value: number; alarm?: boolean }) {
   return <KitBox className={'d-thin-bar' + (alarm ? ' alarm' : '')}><Progress label={label} labelHidden value={Math.max(0, Math.min(100, value))}/></KitBox>
 }
 
-export function Overview({ snapshot: s, queueHistory = {}, onOpen }: { snapshot: Snapshot; queueHistory?: Record<string, number[]>; onOpen: (vhost: string, name: string) => void }) {
+export function Overview({ snapshot: s, queueHistory = {}, onOpen }: { snapshot: Snapshot; queueHistory?: Record<string, QueueSample[]>; onOpen: (vhost: string, name: string) => void }) {
   if (s.status === 'idle') return <Skeleton shape="block" label="Loading metrics"/>
   const t = s.totals
   const summary = heroSummary(s)
@@ -64,9 +62,9 @@ export function Overview({ snapshot: s, queueHistory = {}, onOpen }: { snapshot:
       {top.length ? top.map(q => {
         const threshold = queueThreshold(s,q)
         const tone = q.isDlq ? 'danger' : threshold != null ? 'warning' : 'neutral'
-        return <ListRow title={q.name} meta={[`${formatRate(q.publishRate)} in`,plural(q.consumers,'consumer'),q.vhost,drainText(q)].filter(Boolean).join(' · ')}
+        return <ListRow title={q.name} meta={[`${formatRate(q.publishRate)} in`,plural(q.consumers,'consumer'),q.vhost,drainText(queueHistory[q.key] ?? [], s.fetchedAt)].filter(Boolean).join(' · ')}
           badges={q.isDlq ? <Badge tone="danger">DLQ</Badge> : threshold != null ? <Badge tone="warning">over {formatInt(threshold)}</Badge> : undefined}
-          trailing={<Row gap="sm"><Spark values={queueHistory[q.key] ?? [q.messages]} tone={tone}/><KitBox className="d-queue-number"><Text weight="semibold" tone={tone}>{formatInt(q.messages)}</Text></KitBox></Row>}
+          trailing={<Row gap="sm"><Spark values={queueHistory[q.key]?.map(p => p.messages) ?? [q.messages]} tone={tone}/><KitBox className="d-queue-number"><Text weight="semibold" tone={tone}>{formatInt(q.messages)}</Text></KitBox></Row>}
           onPress={()=>onOpen(q.vhost,q.name)}/>
       }) : <Text muted>No queues.</Text>}
     </KitBox>

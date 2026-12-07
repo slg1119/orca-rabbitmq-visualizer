@@ -6,9 +6,11 @@ test('renders stats and filters queues', async () => {
   try {
     assert.equal(view.find({text:/43 messages waiting/})?.text,'43 messages waiting')
     await view.select({label:'RabbitMQ views'},'queues')
-    assert.equal(view.rowsOf({type:'Table'}).length,2)
+    assert.ok(view.find({type:'Button',text:'jobs'}))
+    assert.ok(view.find({type:'Button',text:'emails'}))
     await view.type({label:'Filter queues'},'jobs',{replace:true})
-    assert.equal(view.rowsOf({type:'Table'}).length,1)
+    assert.ok(view.find({type:'Button',text:'jobs'}))
+    assert.equal(view.find({type:'Button',text:'emails'}),null)
     assert.deepEqual(view.errors,[])
     assert.deepEqual(view.refusals,[])
   } finally { await view.unmount() }
@@ -64,11 +66,12 @@ test('queue and exchange detail navigation',async()=>{
   }})})
   try {
     await view.select({label:'RabbitMQ views'},'queues')
-    await view.activateRow({label:'Queues'},'/|jobs')
+    await view.press({type:'Button',text:'jobs'})
     assert.equal(view.rowsOf({label:'Consumers'}).length,1)
     assert.equal(view.rowsOf({label:'Bindings'}).length,1)
     await view.press({text:'← Queues'})
-    assert.equal(view.rowsOf({label:'Queues'}).length,2)
+    assert.ok(view.find({type:'Button',text:'jobs'}))
+    assert.ok(view.find({type:'Button',text:'emails'}))
     await view.select({label:'RabbitMQ views'},'exchanges')
     await view.activateRow({label:'exchanges'},'["/","events"]')
     assert.equal(view.rowsOf({label:'Bindings'}).length,1)
@@ -86,7 +89,7 @@ const queueHost = (extra: Record<string, (input: never) => unknown> = {}, settin
 })
 async function openJobs(view: Awaited<ReturnType<typeof mount>>) {
   await view.select({ label: 'RabbitMQ views' }, 'queues')
-  await view.activateRow({ label: 'Queues' }, '/|jobs')
+  await view.press({type:'Button',text:'jobs'})
 }
 
 test('publishes a message from the queue detail', async () => {
@@ -151,7 +154,8 @@ test('purge needs two presses and delete returns to the list', async () => {
     assert.equal(deletes.length, 0)
     await view.press({ type: 'Button', text: 'Confirm delete jobs' })
     assert.deepEqual(deletes, [{ vhost: '/', queue: 'jobs', ifEmpty: true, ifUnused: false }])
-    assert.equal(view.rowsOf({ label: 'Queues' }).length, 2)
+    assert.ok(view.find({type:'Button',text:'jobs'}))
+    assert.ok(view.find({type:'Button',text:'emails'}))
     assert.deepEqual(view.errors, [])
   } finally { await view.unmount() }
 })
@@ -275,5 +279,26 @@ test('overview alert and queue row navigation use their explicit queue targets',
     await view.press({ type: 'Button', text: 'jobs' })
     assert.deepEqual(calls[1], { vhost: '/', name: 'jobs' })
     assert.deepEqual(view.errors, [])
+  } finally { await view.unmount() }
+})
+
+test('queue chips filter and sort menu preserves hide empty', async () => {
+  const s = {...warning, queues:[...warning.queues,{...healthy.queues[0],key:'/|idle',name:'idle.shop',messages:0,ready:0,unacked:0,consumers:0,publishRate:0,deliverRate:0}]}
+  const view=await mount(panel,{host:mockHost({requests:{'rmq.snapshot':()=>s,'rmq.refresh':()=>s}})})
+  try {
+    await view.select({label:'RabbitMQ views'},'queues')
+    await view.press({text:'DLQ 1'})
+    assert.ok(view.find({type:'Button',text:'jobs.dlq'}))
+    assert.equal(view.find({type:'Button',text:'jobs'}),null)
+    await view.press({text:'Idle 1'})
+    assert.ok(view.find({type:'Button',text:'idle.shop'}))
+    await view.press({text:'All 5'})
+    await view.press({text:'Sort: depth'})
+    await view.press({text:'name ↑'})
+    assert.ok(view.find({text:'Sort: name'}))
+    await view.press({text:'Sort: name'})
+    await view.press({text:'Hide empty'})
+    assert.equal(view.find({type:'Button',text:'idle.shop'}),null)
+    assert.deepEqual(view.errors,[])
   } finally { await view.unmount() }
 })

@@ -421,3 +421,10 @@ html, body { margin: 0; background: var(--bg); color: var(--fg); font: 12.5px/1.
 .d-shell-extra > .o-collapsible > .o-summary > .w-medium { font-weight: 400; }
 .d-shell-extra > .o-collapsible > .o-summary > .o-muted { font-weight: 400; color: var(--d-text-muted); }
 .d-footer-item, .d-footer-item > * { flex-shrink: 0; white-space: nowrap; }
+
+/* Queue list: share the design D row treatment and keep depth aligned. */
+.d-queues-head { border-bottom: 1px solid var(--d-divider); padding-block: 6px; }
+.d-queues-trend { width: 64px; text-align: center; }
+.d-queues .d-list-title { flex-wrap: wrap; }
+.d-queues .d-list-title > .o-btn { font-size: 13px; overflow-wrap: anywhere; white-space: normal; text-align: left; }
+.d-queues .d-menu-popup { max-height: 360px; overflow-y: auto; }
