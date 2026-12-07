@@ -1,5 +1,6 @@
 // Client for the RabbitMQ Management HTTP API (worker only: uses fetch).
 import type { Config, RawNode, RawOverview, RawQueue } from './model'
+import type { ClusterNodeInput, ClusterQueueInput } from './cluster-model'
 
 const TIMEOUT_MS = 4000
 
@@ -104,6 +105,13 @@ const list = async <T>(config: Config, password: string, path: string): Promise<
   return Array.isArray(out) ? out : []
 }
 
+/** Cluster-wide health fields, independent of the overview's vhost filter. */
+export const listClusterNodes = (c: Config, p: string) =>
+  list<ClusterNodeInput>(c, p, '/api/nodes')
+
+export const listClusterQueues = (c: Config, p: string) =>
+  list<ClusterQueueInput>(c, p, '/api/queues?columns=name,vhost,type,node,leader,members,online')
+
 export const listConnections = (c: Config, p: string) =>
   list<Record<string, unknown>>(
     c,
@@ -207,20 +215,7 @@ export async function publish(c: Config, p: string, input: PublishInput): Promis
   }
   if (input.contentType) properties.content_type = input.contentType
   if (input.headers && Object.keys(input.headers).length) properties.headers = input.headers
-  const exchange = input.exchange || 'amq.default'
-  const out = await api<{ routed?: boolean }>(
-    c,
-    p,
-    'POST',
-    `/api/exchanges/${v(input.vhost)}/${n(exchange)}/publish`,
-    {
-      properties,
-      routing_key: input.routingKey,
-      payload: input.payload,
-      payload_encoding: input.payloadEncoding ?? 'string'
-    }
-  )
-  return { routed: out?.routed === true }
+  return publishRaw(c, p, input.vhost, input.exchange ?? '', input.routingKey, properties, input.payload, input.payloadEncoding ?? 'string')
 }
 
 /**
