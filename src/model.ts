@@ -7,6 +7,7 @@ export type ThresholdMetric = 'messages' | 'ready' | 'unacked'
 
 export type Config = {
   url: string
+  amqpPort?: number
   username: string
   vhost: string
   queueFilter: string

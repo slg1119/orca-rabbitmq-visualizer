@@ -13,6 +13,7 @@ import { registerReplay } from './replay'
 import { registerAdmin } from './admin'
 import { registerFlow } from './flow'
 import { registerTap } from './tap'
+import { registerStream } from './stream'
 
 export type HandlerDeps = {
   /** Current settings and password. */
@@ -60,7 +61,7 @@ export function registerMessageTools(orca: OrcaWorkerApi, deps: HandlerDeps): vo
   })
   registerTopology(orca, deps); registerAdmin(orca, deps); registerTap(orca, deps)
   registerFlow(orca, deps); registerCluster(orca, deps)
-  registerMove(orca, deps); registerReplay(orca, deps)
+  registerMove(orca, deps); registerReplay(orca, deps); registerStream(orca, deps)
 }
 
 /**
