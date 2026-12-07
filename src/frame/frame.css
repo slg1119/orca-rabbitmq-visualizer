@@ -457,3 +457,28 @@ html, body { margin: 0; background: var(--bg); color: var(--fg); font: 12.5px/1.
 .d-admin-setting > .o-check.switch > :last-child { flex: 1; }
 .d-policy-code .o-code { background: transparent; padding: 0; }
 .d-admin-settings .d-badge:has(.t-success) .o-badge::before { content: ""; display: inline-block; margin-right: 4px; width: 6px; height: 6px; border-radius: 50%; background: var(--d-success); }
+
+/* Design D topology */
+:root { --d-topo-topic: #b69aff; --d-topo-direct: #79b7ff; }
+html.light { --d-topo-topic: #7046bd; --d-topo-direct: #2766b2; }
+.d-topo-cycle { background: var(--d-warning-tint); border-radius: var(--d-radius-lg); padding: 12px !important; }
+.d-topo-cycle .d-action-copy > .o-text:first-child { color: var(--d-warning); }
+.d-topo-cycle .d-action-row { align-items: flex-start; }
+.d-topo-exchange, .d-topo-chain { padding-block: 8px !important; }
+.d-topo-exchange + .d-topo-exchange, .d-topo-chain + .d-topo-chain { border-top: 1px solid var(--d-divider); }
+.d-topo-bindings { margin-left: 4px; padding-left: 14px !important; border-left: 1px solid var(--d-divider); }
+.d-topo-binding { min-height: 24px; }
+.o-box.d-topo-key { flex: 0 0 112px; min-width: 112px; font-family: var(--mono); }
+.d-topo-link, .d-topo-pill { min-width: 0; max-width: 100%; }
+.d-topo-link .o-btn, .d-topo-pill .o-btn { height: auto; padding: 2px 0; border: 0; text-align: left; white-space: normal; overflow-wrap: anywhere; color: var(--d-text-primary); font-size: 13px; font-weight: 400; }
+.d-topo-link .o-btn:hover, .d-topo-pill .o-btn:hover { text-decoration: underline; }
+.d-topo-type-topic .o-badge { color: var(--d-topo-topic); background: color-mix(in srgb, var(--d-topo-topic) 12%, transparent); }
+.d-topo-type-fanout .o-badge { color: var(--d-success); background: color-mix(in srgb, var(--d-success) 12%, transparent); }
+.d-topo-type-direct .o-badge { color: var(--d-topo-direct); background: color-mix(in srgb, var(--d-topo-direct) 12%, transparent); }
+.d-topo-pill .o-btn { padding: 4px 8px; background: var(--d-surface-raised); border-radius: var(--d-radius-md); }
+.d-topo-pill-exchange .o-btn { color: var(--d-text-secondary); background: transparent; box-shadow: inset 0 0 0 1px var(--d-divider); }
+.d-topo-pill-danger .o-btn { color: var(--d-danger); }
+.d-topo-pill-cycle .o-btn { color: var(--d-warning); background: var(--d-warning-tint); }
+
+.d-topo-cycle .d-action-copy::before { width: 12px; height: 11px; border-radius: 0; clip-path: polygon(50% 0, 100% 100%, 0 100%); }
+.d-topo-exchange > .o-row > .o-btn { flex: none; width: 16px; height: 24px; padding: 0; }
