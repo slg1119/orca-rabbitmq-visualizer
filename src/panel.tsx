@@ -1,3 +1,4 @@
+import { setupReplay } from './ui/replay'
 import { atom, read, set, plugin, settings, secrets, Stack, Row, Text, Button, Input, Table, Callout, Collapsible, Skeleton, KeyValue, Tab, type PanelContext, type TableSort } from 'orca'
 import { DEFAULT_CONFIG, emptySnapshot, errorSnapshot, type Snapshot } from './model'
 
@@ -192,6 +193,7 @@ export function setup(ctx: PanelContext) {
   }))
   ctx.subscriptions.push(plugin.on('rmq.navigate', handleNavigation))
   ctx.subscriptions.push(settings.onDidChange(() => { void connection().catch(e => set(issue, String(e))) }))
+  ctx.subscriptions.push(setupReplay())
   ctx.subscriptions.push(setupWatchlist())
   ctx.subscriptions.push(setupProfiles())
   if (applyCheckSeed()?.expandTopology) expandTopologyOnLoad()
@@ -251,8 +253,8 @@ export default function Panel() {
       <DeathHeader vhost={detail.vhost} queue={detail.name} messages={detail.messages} consumers={detail.consumers} readOnly={ro}/>
       {!ro && <Stack gap="sm"><Redrive vhost={detail.vhost} queue={detail.name} onDone={refreshDeadLetter} defaultOpen/><MoveMessages vhost={detail.vhost} queue={detail.name} queues={read(snapshot).queues.filter(q=>q.vhost===detail.vhost).map(q=>q.name)} onDone={refreshDeadLetter}/><DeathReasons vhost={detail.vhost} queue={detail.name}/></Stack>}
       <Collapsible title="Queue details"><QueueDetails findUsages={read(findUsages)} detail={detail} samples={read(queueHistory).queues[`${detail.vhost}|${detail.name}`]} threshold={detailRow ? queueThreshold(s,detailRow) : null}/></Collapsible>
-      {ro?null:<QueueActions hideRedrive vhost={detail.vhost} queue={detail.name} messages={detail.messages} onChanged={refreshDeadLetter} onDeleted={()=>navigate(()=>{set(selectedQueue,null);set(queueData,null)})}/>}
-      </Stack> : <QueueDetails findUsages={read(findUsages)} detail={detail} samples={read(queueHistory).queues[`${detail.vhost}|${detail.name}`]} threshold={detailRow ? queueThreshold(s,detailRow) : null}>{ro?null:<QueueActions vhost={detail.vhost} queue={detail.name} messages={detail.messages} onChanged={reload} onDeleted={()=>navigate(()=>{set(selectedQueue,null);set(queueData,null)})}/>}</QueueDetails>}</Stack>:read(issue)?null:<Skeleton shape="block" label="Loading queue"/>}</Stack>:<Stack gap="md">
+      {ro?null:<QueueActions stream={detail.type === 'stream'} hideRedrive vhost={detail.vhost} queue={detail.name} messages={detail.messages} onChanged={refreshDeadLetter} onDeleted={()=>navigate(()=>{set(selectedQueue,null);set(queueData,null)})}/>}
+      </Stack> : <QueueDetails findUsages={read(findUsages)} detail={detail} samples={read(queueHistory).queues[`${detail.vhost}|${detail.name}`]} threshold={detailRow ? queueThreshold(s,detailRow) : null}>{ro?null:<QueueActions stream={detail.type === 'stream'} vhost={detail.vhost} queue={detail.name} messages={detail.messages} onChanged={reload} onDeleted={()=>navigate(()=>{set(selectedQueue,null);set(queueData,null)})}/>}</QueueDetails>}</Stack>:read(issue)?null:<Skeleton shape="block" label="Loading queue"/>}</Stack>:<Stack gap="md">
       <QueuesList snapshot={s} history={read(queueHistory).queues} onOpen={(vhost,name)=>openTarget({kind:'queue',vhost,name})}/>
       {ro?null:<AddQueue onDone={reload}/>}
     </Stack>:null}</Tab>

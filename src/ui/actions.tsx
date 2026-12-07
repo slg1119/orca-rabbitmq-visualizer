@@ -11,6 +11,7 @@ import { Templates, RecentPublishes, rememberPublish } from './templates'
 import { MessageResults } from './message-search'
 import { QueueActionRow } from './kit'
 import { observe, driftOf, type ShapeStore } from '../schema-model'
+import { PublishFromFile } from './replay'
 import { Redrive } from './redrive'
 export { disarm, disposeActions } from './common'
 
@@ -123,6 +124,7 @@ export function PublishForm({ vhost, exchange, queue, onDone }: PublishProps) {
       <Problems items={warnings} tone="warning"/>
       <Row gap="sm"><Button icon="upload" disabled={busy || blockers.length > 0} onPress={() => sendFields(fields, request)}>Publish message</Button>{busy ? <Text muted size="xs">Publishing…</Text> : null}</Row>
       <StatusLine id={id}/>
+      <PublishFromFile vhost={vhost} exchange={exchange} queue={queue} onDone={onDone}/>
       <RecentPublishes target={storeKey} onLoad={load} onResend={read(readOnly) ? undefined : resend} busy={busy}/>
     </Stack>
   </Collapsible>
@@ -213,19 +215,19 @@ export function DangerZone({ vhost, queue, messages, onPurged, onDeleted, mode }
 }
 
 /** Everything below a queue's details. */
-export function QueueActions({ vhost, queue, messages, onChanged, onDeleted, hideRedrive }: { hideRedrive?: boolean; vhost: string; queue: string; messages: number; onChanged: () => void; onDeleted: () => void }) {
+export function QueueActions({ vhost, queue, messages, onChanged, onDeleted, hideRedrive, stream }: { stream?: boolean; hideRedrive?: boolean; vhost: string; queue: string; messages: number; onChanged: () => void; onDeleted: () => void }) {
   const key = queueTarget(vhost, queue)
   const selected = read(selectedAction)[key]
   const choose = (mode: 'peek'|'publish'|'purge'|'delete') => { disarm(); update(selectedAction, all=>({...all,[key]:mode})) }
   return <Stack gap="sm">
     <QueueActionRow actions={[
-      {label:'Peek',onPress:()=>choose('peek')},
+      ...(stream ? [] : [{label:'Peek',onPress:()=>choose('peek')}]),
       {label:'Publish',onPress:()=>choose('publish')},
       {label:'Purge',variant:'danger',onPress:()=>choose('purge')},
       {label:'Delete',variant:'danger',onPress:()=>choose('delete')}
     ]}/>
     {selected === 'publish' && <PublishForm vhost={vhost} exchange="" queue={queue} onDone={onChanged}/>}
-    {selected === 'peek' && <GetMessages vhost={vhost} queue={queue}/>}
+    {!stream && selected === 'peek' && <GetMessages vhost={vhost} queue={queue}/>}
     {(selected === 'purge' || selected === 'delete') && <DangerZone vhost={vhost} queue={queue} messages={messages} onPurged={onChanged} onDeleted={onDeleted} mode={selected}/>}
     {!hideRedrive && <Redrive vhost={vhost} queue={queue} onDone={onChanged}/>}
   </Stack>

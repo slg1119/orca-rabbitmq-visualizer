@@ -4,6 +4,7 @@ import { formatBytes, formatRate, formatInt } from '../model'
 import { AreaChart, Badge, Button, KitBox, ListRow, SectionHeader, Stat } from './kit'
 import { queueShapeDrift } from './actions'
 import type { QueueSample } from './overview-model'
+import { StreamBrowser } from './stream'
 import { LiveTap } from './tap'
 const exchangeName = (name: string) => name || '(AMQP default)'
 function Bindings({bindings}: {bindings: QueueDetail['bindings']}) {
@@ -24,6 +25,7 @@ export function QueueDetails({detail:d, samples = [], threshold, findUsages = fa
       <AreaChart height={52} series={[{label:'Queue depth',values:samples.length ? samples.map(s=>s.messages) : [d.messages],tone:threshold != null ? 'warning' : 'neutral'}]}/>
     </KitBox>
     {children}
+    {d.type === 'stream' && <StreamBrowser vhost={d.vhost} queue={d.name}/>}
     <KitBox gap="xs"><SectionHeader title="Consumers" aside={String(d.consumers)}/>
     <KitBox gap="none">{d.consumerList.map(c=><ListRow title={c.tag} meta={c.channel} trailing={<Text size="xs" muted>{c.ackRequired ? 'Ack required' : 'No ack'} · Prefetch {c.prefetch}</Text>}/>)}{!d.consumerList.length && <Text muted>No consumers.</Text>}</KitBox></KitBox>
     <KitBox gap="xs"><SectionHeader title="Arguments"/>
