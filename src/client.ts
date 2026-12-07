@@ -1,5 +1,6 @@
 // Client for the RabbitMQ Management HTTP API (worker only: uses fetch).
 import type { Config, RawNode, RawOverview, RawQueue } from './model'
+import type { ClusterNodeInput, ClusterQueueInput } from './cluster-model'
 
 const TIMEOUT_MS = 4000
 
@@ -103,6 +104,13 @@ const list = async <T>(config: Config, password: string, path: string): Promise<
   const out = await api<T[]>(config, password, 'GET', path)
   return Array.isArray(out) ? out : []
 }
+
+/** Cluster-wide health fields, independent of the overview's vhost filter. */
+export const listClusterNodes = (c: Config, p: string) =>
+  list<ClusterNodeInput>(c, p, '/api/nodes')
+
+export const listClusterQueues = (c: Config, p: string) =>
+  list<ClusterQueueInput>(c, p, '/api/queues?columns=name,vhost,type,node,leader,members,online')
 
 export const listConnections = (c: Config, p: string) =>
   list<Record<string, unknown>>(

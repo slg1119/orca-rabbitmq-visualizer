@@ -7,6 +7,7 @@ import { getMessages, type PeekedMessage } from '../client'
 import { parseRedriveCount, fitMessages, MAX_SEARCH_FETCH, SEARCH_PAYLOAD_BUDGET, type RedriveCount } from '../message-tools'
 import { redrive, redriveTargets, type RedriveTiming } from './redrive'
 import { registerTopology } from './topology'
+import { registerCluster } from './cluster'
 import { registerAdmin } from './admin'
 import { registerFlow } from './flow'
 import { registerTap } from './tap'
@@ -56,7 +57,7 @@ export function registerMessageTools(orca: OrcaWorkerApi, deps: HandlerDeps): vo
     })
   })
   registerTopology(orca, deps); registerAdmin(orca, deps); registerTap(orca, deps)
-  registerFlow(orca, deps)
+  registerFlow(orca, deps); registerCluster(orca, deps)
 }
 
 /**
