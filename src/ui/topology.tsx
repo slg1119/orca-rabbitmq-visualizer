@@ -106,7 +106,7 @@ export function TopologyView({ onOpen, failed }: { onOpen: (target: Target) => v
           const target = dead.targets[item.key]
           const queue = target?.kind === 'queue' ? ix.queue(target.vhost, target.name) : undefined
           const tone = item.icon === 'refresh' || (i === 0 && path.some(node => node.icon === 'refresh')) ? 'cycle' : target?.kind === 'exchange' ? 'exchange' : i > 0 && queue ? 'danger' : 'source'
-          const label = (i === 0 && multiQueues && target ? `${target.vhost} / ` : '') + item.label.replace(/^→ /, '') + (item.icon === 'refresh' ? ' ↺' : i > 0 && queue ? ` · ${queue.messages}` : '')
+          const label = (i === 0 && multiQueues && target && target.vhost !== '/' ? `${target.vhost} / ` : '') + item.label.replace(/^→ /, '') + (item.icon === 'refresh' ? ' ↺' : i > 0 && queue ? ` · ${queue.messages}` : '')
           return <Row gap="xs" align="center" wrap>{i > 0 && <Text muted>→</Text>}{link(item, dead, label, `d-topo-pill d-topo-pill-${tone}`)}</Row>
         })}
       </KitBox>) : <Text muted>{term ? 'Nothing matches the filter.' : 'No queue has a dead-letter exchange.'}</Text>}
