@@ -489,3 +489,21 @@ html.light { --d-topo-topic: #7046bd; --d-topo-direct: #2766b2; }
 .d-queue-detail .d-stat { min-width: 0; }
 .d-detail-title .o-h { font-size: 17px; line-height: 1.25; letter-spacing: -.01em; }
 .d-queue-actions > .d-button:nth-child(3) { margin-inline-start: auto; }
+/* Cluster health */
+.d-cluster-node { padding-block: 10px !important; }
+.d-cluster-node + .d-cluster-node { border-top: 1px solid var(--d-divider); }
+.d-cluster-dot { width: 8px; height: 8px; flex: none; border-radius: 50%; background: var(--chart-color); }
+.d-cluster-bar { position: relative; }
+.d-cluster-bar::after { content: ''; position: absolute; width: 1px; height: 8px; top: -2px; left: 50%; background: var(--d-danger); pointer-events: none; }
+
+/* Live tap feed */
+.d-tap-target { background: var(--d-surface-control); border-radius: var(--d-radius-md); padding: 6px 8px !important; }
+.d-tap-feed { max-height: 360px; overflow: auto; }
+.d-tap-message + .d-tap-message { border-top: 1px solid var(--d-divider); }
+.d-tap-message.selected { background: var(--d-surface-control); }
+.d-tap-message .d-list-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 3px 8px !important; align-items: start; }
+.d-tap-message .d-list-main { display: contents; }
+.d-tap-message .d-list-title { grid-column: 1; grid-row: 1; min-width: 0; }
+.d-tap-message .d-list-title > .o-btn { font-family: var(--mono); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: block; max-width: 100%; }
+.d-tap-message .d-list-main > .o-text { grid-column: 1 / -1; grid-row: 2; font: 11px/1.5 var(--mono); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.d-tap-message .d-list-trailing { grid-column: 2; grid-row: 1; }

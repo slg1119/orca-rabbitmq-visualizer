@@ -4,10 +4,11 @@
 // and running, and stops a tap whose section has not been drawn for a few seconds (another view,
 // another tab, the panel closed). The worker also stops a tap after 10 min without a poll, and the
 // broker deletes the queue 60 s after the last one.
-import { atom, read, update, plugin, files, Stack, Row, Text, Badge, Button, Input, Collapsible, Table, Card, KeyValue, CodeView } from 'orca'
+import { atom, read, update, plugin, files, Stack, Row, Text, Input, Collapsible, Card, KeyValue, CodeView } from 'orca'
 import type { TapMessage, TapStartResult } from '../protocol-tap'
 import { prettyPayload, type PeekMessage } from '../actions'
 import { messageMatcher, exportMessages, safeFileName } from '../message-tools'
+import { Badge, Button, KitBox, ListRow } from './kit'
 import { readOnly } from './actions'
 
 export const FEED_LIMIT = 200
@@ -218,6 +219,13 @@ export function LiveTap({ kind, vhost, name, exchangeType }: { kind: Kind; vhost
   const showFeed = v.messages.length > 0 || isLive
   return <Collapsible title="Live tap" description="Watch messages as they arrive" open={open} onChange={onOpen}>
     <Stack gap="sm">
+      <KitBox className="d-tap-target" direction="row" align="center" wrap gap="sm">
+        <Text muted size="xs">Target</Text><Text weight="medium" truncate>{name || '(default)'}</Text>
+        <Badge>{kind === 'exchange' ? exchangeType ?? kind : kind}</Badge>
+        <Text muted size="xs">{vhost}</Text>
+        <KitBox grow/>
+        <Badge tone={isLive ? (v.paused || v.dropped ? 'warning' : 'success') : v.phase === 'ended' ? 'danger' : 'neutral'}>{status}</Badge>
+      </KitBox>
       <Text muted size="xs">{TAP_EXPLAIN}</Text>
       {reason ? <Text tone="warning" size="xs">{reason}</Text> : null}
       {kind === 'exchange' && exchangeType !== 'fanout' && !reason ? <Input label="Routing key" placeholder={placeholderFor(exchangeType)} value={f.routingKey} disabled={isLive || busy}
@@ -225,32 +233,29 @@ export function LiveTap({ kind, vhost, name, exchangeType }: { kind: Kind; vhost
       <Row wrap gap="sm" justify="between">
         <Row wrap gap="sm">
           {isLive || v.phase === 'stopping'
-            ? <Button tone="danger" icon="stop" disabled={busy} onPress={() => stop(key)}>Stop</Button>
-            : <Button icon="play" disabled={!!reason || busy} onPress={() => start(t)}>Start</Button>}
-          <Button variant="outline" disabled={!isLive} onPress={() => patch(key, cur => cur.paused
+            ? <Button variant="secondary" icon="stop" disabled={busy} onPress={() => stop(key)}>Stop</Button>
+            : <Button variant="primary" icon="play" disabled={!!reason || busy} onPress={() => start(t)}>Start</Button>}
+          <Button variant="secondary" disabled={!isLive} onPress={() => patch(key, cur => cur.paused
             ? { paused: false, messages: [...cur.held, ...cur.messages].slice(0, FEED_LIMIT), held: [] }
             : { paused: true })}>{v.paused ? 'Resume' : 'Pause'}</Button>
-          <Button variant="outline" disabled={!v.messages.length && !v.held.length} onPress={() => { patch(key, { messages: [], held: [], received: 0, dropped: 0, note: undefined }); editForm(key, { selected: null }) }}>Clear</Button>
-          <Button variant="outline" icon="download" disabled={!shown.length} onPress={doExport}>Export JSON</Button>
+          <Button variant="secondary" disabled={!v.messages.length && !v.held.length} onPress={() => { patch(key, { messages: [], held: [], received: 0, dropped: 0, note: undefined }); editForm(key, { selected: null }) }}>Clear</Button>
+          <Button variant="secondary" icon="download" disabled={!shown.length} onPress={doExport}>Export JSON</Button>
         </Row>
-        <Badge tone={isLive ? (v.paused || v.dropped ? 'warning' : 'success') : v.phase === 'ended' ? 'danger' : 'neutral'}>{status}</Badge>
       </Row>
       {isLive && v.queue ? <Text muted size="xs">{`Copying ${v.bindings} binding${v.bindings === 1 ? '' : 's'} into ${v.queue}.`}</Text> : null}
       {v.error ? <Text tone="danger" size="xs">{v.error}</Text> : null}
       {v.note ? <Text muted size="xs">{v.note}</Text> : null}
       {showFeed ? <Input label="Filter feed" type="search" placeholder="text, or /regex/i" value={f.filter} invalid={!!matcher.error} onChange={value => editForm(key, { filter: value })}/> : null}
       {matcher.error ? <Text tone="danger" size="xs">{matcher.error}</Text> : null}
-      {showFeed ? <Table label="Live tap feed" columns={[
-        { key: 'time', label: 'Time' },
-        { key: 'route', label: 'Exchange → routing key', minWidth: 'md' },
-        { key: 'size', label: 'Size', align: 'end', hideBelow: 'sm' },
-        { key: 'redelivered', label: 'Redelivered', align: 'end', hideBelow: 'md' }
-      ]} rows={shown.map(m => ({ key: String(m.seq), cells: { time: clock(m.ts), route: `${m.exchange || '(default)'} → ${m.routingKey || '(empty)'}`, size: size(m.bytes), redelivered: m.redelivered } }))}
-        selectionMode="single" selected={picked ? [String(picked.seq)] : []}
-        onSelectionChange={({ keys }) => editForm(key, { selected: keys[0] === undefined ? null : Number(keys[0]) })}
-        emptyText={matcher.active ? 'No message matches the filter.' : isLive ? 'Waiting for messages…' : 'No messages.'} maxHeight="md"/> : null}
+      {showFeed ? <KitBox className="d-tap-feed" gap="none">
+        {shown.length ? shown.map(m => <KitBox className={'d-tap-message' + (picked?.seq === m.seq ? ' selected' : '')} gap="none">
+          <ListRow title={m.routingKey || '(empty)'} meta={m.payload.slice(0, 240)}
+            trailing={<Text muted size="xs">{clock(m.ts)} · {size(m.bytes)}</Text>}
+            onPress={() => editForm(key, { selected: picked?.seq === m.seq ? null : m.seq })}/>
+          {picked?.seq === m.seq && <Expanded m={m}/>}
+        </KitBox>) : <Text muted size="xs">{matcher.active ? 'No message matches the filter.' : isLive ? 'Waiting for messages…' : 'No messages.'}</Text>}
+      </KitBox> : null}
       {matcher.active && v.messages.length ? <Text muted size="xs">{`${shown.length} of ${v.messages.length} match`}</Text> : null}
-      {picked ? <Expanded m={picked}/> : null}
       {v.messages.length >= FEED_LIMIT ? <Text muted size="xs">{`Showing the newest ${FEED_LIMIT}; older ones drop off.`}</Text> : null}
     </Stack>
   </Collapsible>
