@@ -395,3 +395,29 @@ html, body { margin: 0; background: var(--bg); color: var(--fg); font: 12.5px/1.
   .d-shell-tabs .o-tab, .d-shell-tabs .d-more-tab > .d-menu > .o-btn { font-size: 11.5px; }
   .d-watch-row .d-chart-compact { display: none; }
 }
+
+/* Design D finish: quiet switchers, balanced hero and footer groups. */
+.d-broker-status { margin-inline-end: 2px; }
+.d-menu-pill { min-width: 0; }
+.d-menu-pill > .d-menu { min-width: 0; }
+.d-menu-pill > .d-menu > .o-btn {
+  height: 28px; border: 0; border-radius: var(--d-radius-md);
+  padding: 0 10px; background: var(--d-surface-raised);
+  color: var(--d-text-primary); font-size: 12.5px; font-weight: 500;
+  max-width: 100%;
+}
+.d-menu-pill > .d-menu > .o-btn::after {
+  content: ''; width: 5px; height: 5px; flex: none;
+  border: solid var(--d-text-secondary); border-width: 0 1.5px 1.5px 0;
+  transform: rotate(45deg); margin: -3px 1px 0 3px;
+}
+.d-profile-pill > .d-menu > .o-btn > span::after {
+  content: ' profile'; color: var(--d-text-secondary); font-weight: 400;
+}
+.d-menu-pill .d-menu-popup { min-width: max-content; max-width: min(320px, 90vw); }
+.d-hero-headline .o-text { text-wrap: balance; font-size: clamp(17px, 4.2vw, 20px); }
+@media (min-width: 860px) { .d-hero-headline .o-text { font-size: 24px; } }
+.d-shell-extra > .o-collapsible > .o-summary { font-size: 12px; color: var(--d-text-secondary); }
+.d-shell-extra > .o-collapsible > .o-summary > .w-medium { font-weight: 400; }
+.d-shell-extra > .o-collapsible > .o-summary > .o-muted { font-weight: 400; color: var(--d-text-muted); }
+.d-footer-item, .d-footer-item > * { flex-shrink: 0; white-space: nowrap; }

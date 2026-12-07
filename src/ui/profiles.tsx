@@ -1,13 +1,13 @@
-// Broker profiles in the panel: the header's profile Select, pin toggle and "Detected from .env" badge,
+// Broker profiles in the panel: the header's profile menu, pin toggle and "Detected from .env" badge,
 // and the "Profiles" section (list, add/edit/delete, test connection). Saved profiles are read from
 // plugin storage; every change goes through the worker (rmq.profiles.*), which keeps passwords in
 // secrets and the detected workspace password in its memory. The panel never shows a password.
-import { atom, read, set, update, plugin, storage, Stack, Row, Box, Text, Badge, Button, Input, Select, Switch, Checkbox, Collapsible, KeyValue } from 'orca'
+import { atom, read, set, update, plugin, storage, Stack, Row, Box, Text, Badge, Button, Input, Checkbox, Collapsible, KeyValue } from 'orca'
 import '../protocol-profiles'
 import type { Snapshot } from '../model'
 import { ACTIVE_PROFILE_KEY, DEFAULT_PROFILE_ID, DEFAULT_PROFILE_NAME, PROFILES_KEY, isProdLike, maskUrl, parseProfiles, type Profile } from '../profiles'
 import type { ProfilesState, TestProfileInput, TestProfileResult } from '../protocol-profiles'
-import { KitBox } from './kit'
+import { KitBox, MenuButton } from './kit'
 import { run, StatusLine, TwoStep, isBusy, statuses } from './common'
 
 type Draft = { id?: string; name: string; url: string; username: string; vhost: string; password: string; readOnly: boolean | null }
@@ -64,7 +64,11 @@ export function ProfileHeader({ snapshot: s, onChanged }: { snapshot: Snapshot; 
     ...(detected ? [{ value: detected.id, label: `${detected.name} (.env)` }] : [])
   ]
   if (!options.some(o => o.value === value)) options.push({ value, label: p?.name ?? value })
-  return <KitBox className="d-profile-pill"><Select label="Broker profile" labelHidden value={value} options={options} disabled={isBusy('profile:activate')} onChange={id => { void activateProfile(id, onChanged) }}/></KitBox>
+  const name = p?.name ?? list.find(x => x.id === value)?.name ?? DEFAULT_PROFILE_NAME
+  return <KitBox className="d-profile-pill d-menu-pill">
+    <MenuButton id="broker-profile" label={name} accessibleLabel="Broker profile" disabled={isBusy('profile:activate')}
+      items={options.map(o => ({ label: o.label, checked: o.value === value, onPress: () => activateProfile(o.value, onChanged) }))}/>
+  </KitBox>
 }
 
 export function ProfileNotice({ snapshot: s }: { snapshot: Snapshot }) {

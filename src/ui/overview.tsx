@@ -1,8 +1,8 @@
-import { Stack, Row, Text, Select, Progress, Skeleton } from 'orca'
+import { Stack, Row, Text, Progress, Skeleton } from 'orca'
 import { atom, read, set } from 'orca'
 import { formatRate, formatBytes, formatInt, plural, type Snapshot, type TrendRangeId, type QueueRow, TREND_RANGES } from '../model'
 import { WatchedQueues } from './watchlist'
-import { ActionRow, AreaChart, Badge, HeroCard, KitBox, ListRow, SectionHeader, Spark } from './kit'
+import { ActionRow, AreaChart, Badge, HeroCard, KitBox, ListRow, MenuButton, SectionHeader, Spark } from './kit'
 import { attentionItems, heroSummary, queueThreshold } from './overview-model'
 
 export const trendRange = atom<TrendRangeId>('trendRange', '1h', { persist: 'plugin' })
@@ -36,7 +36,7 @@ export function Overview({ snapshot: s, queueHistory = {}, onOpen }: { snapshot:
       ]} values={values}/>
     </KitBox>
     <KitBox className="d-overview-throughput">
-      <SectionHeader title="Throughput" aside={<Select label="Trend range" labelHidden value={rangeId} options={ranges} onChange={v=>set(trendRange,v as TrendRangeId)}/>}/>
+      <SectionHeader title="Throughput" aside={<KitBox className="d-menu-pill d-range-pill"><MenuButton id="throughput-range" label={ranges.find(r => r.value === rangeId)?.label ?? 'Last hour'} accessibleLabel="Trend range" items={ranges.map(r => ({label:r.label,checked:r.value===rangeId,onPress:()=>set(trendRange,r.value as TrendRangeId)}))}/></KitBox>}/>
       <AreaChart height={68} axis={axis} series={[
         {label:'In '+formatRate(t.publishRate),values:range?.series.publishRate.values ?? [t.publishRate],tone:'accent'},
         {label:'Out '+formatRate(t.deliverRate),values:range?.series.deliverRate.values ?? [t.deliverRate],tone:'neutral'}
@@ -47,7 +47,7 @@ export function Overview({ snapshot: s, queueHistory = {}, onOpen }: { snapshot:
         <SectionHeader title={n.name}/>
         <KitBox columns={2} gap="lg">
           <Stack gap="xs"><Text muted size="xs">Memory</Text><Text weight="semibold" tone={n.memAlarm?'danger':undefined}>{formatBytes(n.memUsed)} / {formatBytes(n.memLimit)}</Text><ThinBar label="Memory" value={n.memLimit?n.memUsed/n.memLimit*100:0} alarm={n.memAlarm}/></Stack>
-          <Stack gap="xs"><Text muted size="xs">Disk free</Text><Text weight="semibold" tone={n.diskAlarm?'danger':undefined}>{formatBytes(n.diskFree)} · limit {formatBytes(n.diskFreeLimit)}</Text><ThinBar label="Disk free" value={n.diskFree ? Math.max(0, 100*(1-n.diskFreeLimit/n.diskFree)) : 0} alarm={n.diskAlarm}/></Stack>
+          <Stack gap="xs"><Text muted size="xs">Disk pressure</Text><Text weight="semibold" tone={n.diskAlarm?'danger':undefined}>{formatBytes(n.diskFree)} free · alarm at {formatBytes(n.diskFreeLimit)}</Text><ThinBar label="Disk pressure (alarm threshold relative to free space)" value={n.diskFreeLimit > 0 ? n.diskFree > 0 ? 100*n.diskFreeLimit/n.diskFree : 100 : 0} alarm={n.diskAlarm}/></Stack>
         </KitBox>
         {(!n.running || n.memAlarm || n.diskAlarm) && <Text tone="danger">{[!n.running && 'Not running', n.memAlarm && 'Memory alarm', n.diskAlarm && 'Disk alarm'].filter(Boolean).join(' · ')}</Text>}
       </Stack>)}

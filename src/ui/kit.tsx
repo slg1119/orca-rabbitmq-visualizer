@@ -94,12 +94,12 @@ export function ChipGroup<T extends string>({ options, value, onChange }: { opti
 
 export type MenuItem = { label: string; onPress: Press; checked?: boolean; disabled?: boolean }
 const activeMenu = atom<string | null>(null)
-export function MenuButton({ label, icon, id, items, accessibleLabel }: { label?: string; icon?: string; id?: string; items: MenuItem[]; accessibleLabel?: string }) {
+export function MenuButton({ label, icon, id, items, accessibleLabel, disabled }: { label?: string; icon?: string; id?: string; items: MenuItem[]; accessibleLabel?: string; disabled?: boolean }) {
   const title = label ?? (icon === 'more' ? '⋯' : icon) ?? '⋯'
   const key = id ?? title
   const open = read(activeMenu) === key
   return <KitBox className="d-menu" onMenuDismiss={open ? () => set(activeMenu, null) : undefined}>
-    {icon && !label ? <IconButton icon={icon as Parameters<typeof IconButton>[0]['icon']} label={accessibleLabel ?? title} size="sm" onPress={() => set(activeMenu, open ? null : key)}/> : <CatalogButton size="sm" variant="ghost" onPress={() => set(activeMenu, open ? null : key)}>{title}</CatalogButton>}
+    {icon && !label ? <IconButton icon={icon as Parameters<typeof IconButton>[0]['icon']} label={accessibleLabel ?? title} size="sm" disabled={disabled} onPress={() => set(activeMenu, open ? null : key)}/> : <CatalogButton size="sm" variant="ghost" disabled={disabled} tooltip={accessibleLabel} onPress={() => set(activeMenu, open ? null : key)}>{title}</CatalogButton>}
     {open && <KitBox className="d-menu-popup" gap="none">
       {items.map(item => <CatalogButton variant="ghost" size="sm" icon={item.checked ? 'check' : undefined} disabled={item.disabled} onPress={() => { set(activeMenu, null); return item.onPress() }}>{item.label}</CatalogButton>)}
     </KitBox>}

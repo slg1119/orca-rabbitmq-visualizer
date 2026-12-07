@@ -30,7 +30,7 @@ export function ShellHeader({ snapshot: s, interval, onInterval, busy, refresh, 
   const name = s.cluster ?? s.nodes[0]?.name ?? (s.status === 'ok' ? hostOf(s.url) : 'RabbitMQ')
   return <Stack gap="xs">
     <KitBox className="d-shell-header" direction="row" align="center" gap="sm">
-      <KitBox className={'d-broker d-chart-tone-' + tone} direction="row" align="center" grow gap="xs">
+      <KitBox className={'d-broker d-chart-tone-' + tone} direction="row" align="center" grow gap="sm">
         <KitBox className="d-broker-status"><Text size="xs">{status}</Text></KitBox>
         <Text weight="semibold" truncate>{name}</Text>{s.version && <Text muted size="xs">{s.version}</Text>}
       </KitBox>
@@ -48,9 +48,9 @@ export function ShellHeader({ snapshot: s, interval, onInterval, busy, refresh, 
 
 export function ShellFooter({ interval, pinned, url, updated }: { interval: string; pinned: boolean; url: string; updated: number }) {
   return <KitBox className="d-shell-footer" direction="row" align="center" wrap gap="xs">
-    <Text muted size="xs">{interval === '0' ? 'Auto refresh off' : `Refreshing every ${interval} s`}</Text>
-    <Text muted size="xs">·</Text><Text muted size="xs">{pinned ? 'Profile pinned' : 'Profile not pinned'}</Text>
-    <Text muted size="xs">·</Text><Link href={url}>Open Management UI ↗</Link>
-    {updated > 0 ? <><Text muted size="xs">· Updated</Text><RelativeTime at={updated} muted/></> : null}
+    <KitBox className="d-footer-item" direction="row"><Text muted size="xs">{interval === '0' ? 'Auto refresh off' : `Refreshing every ${interval} s`}</Text></KitBox>
+    <KitBox className="d-footer-item" direction="row" gap="xs"><Text muted size="xs">·</Text><Text muted size="xs">{pinned ? 'Profile pinned' : 'Profile not pinned'}</Text></KitBox>
+    <KitBox className="d-footer-item" direction="row" gap="xs"><Text muted size="xs">·</Text><Link href={url}>Open Management UI ↗</Link></KitBox>
+    {updated > 0 ? <KitBox className="d-footer-item" direction="row" gap="xs"><Text muted size="xs">· Updated</Text><RelativeTime at={updated} muted/></KitBox> : null}
   </KitBox>
 }
