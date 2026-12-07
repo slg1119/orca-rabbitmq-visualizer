@@ -81,7 +81,7 @@ test('leaving the detail stops the tap; Stop stops it; an exchange tap sends the
     assert.equal(log.filter(x => x === 'stop').length, 1, 'a section no longer drawn stops its tap')
 
     await view.select({ label: 'RabbitMQ views' }, 'exchanges')
-    await view.activateRow({ label: 'exchanges' }, '["/","events"]')
+    await view.press({ text: 'events' })
     await view.toggle({ label: 'Live tap' })
     await view.type({ label: 'Routing key' }, 'order.*')
     await view.press({ type: 'Button', text: 'Start' })

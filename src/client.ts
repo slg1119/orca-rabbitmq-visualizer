@@ -116,7 +116,7 @@ export const listConnections = (c: Config, p: string) =>
   list<Record<string, unknown>>(
     c,
     p,
-    '/api/connections?columns=name,user,vhost,peer_host,peer_port,client_properties.connection_name,client_properties.product,state,channels,protocol,recv_oct_details.rate,send_oct_details.rate,connected_at'
+    '/api/connections?columns=name,user,vhost,peer_host,peer_port,client_properties.connection_name,client_properties.product,state,channels,protocol,recv_oct_details.rate,send_oct_details.rate,connected_at,idle_since'
   )
 
 export const listChannels = (c: Config, p: string) =>
