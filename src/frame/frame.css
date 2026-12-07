@@ -428,3 +428,25 @@ html, body { margin: 0; background: var(--bg); color: var(--fg); font: 12.5px/1.
 .d-queues .d-list-title { flex-wrap: wrap; }
 .d-queues .d-list-title > .o-btn { font-size: 13px; overflow-wrap: anywhere; white-space: normal; text-align: left; }
 .d-queues .d-menu-popup { max-height: 360px; overflow-y: auto; }
+.d-redrive-card { background: var(--d-surface-raised); border: 1px solid var(--d-divider); border-radius: var(--d-radius-md); padding: 8px !important; }
+.d-death-count .o-text { font-size: 28px; line-height: 1.15; }
+.d-death-bar { width: 96px; height: 5px; background: var(--d-divider); border-radius: 4px; overflow: hidden; }
+.d-death-fill { background: var(--chart-color); height: 5px; border-radius: 4px; }
+.d-death-width-0 { width: 0%; }
+.d-death-width-1 { width: 10%; }
+.d-death-width-2 { width: 20%; }
+.d-death-width-3 { width: 30%; }
+.d-death-width-4 { width: 40%; }
+.d-death-width-5 { width: 50%; }
+.d-death-width-6 { width: 60%; }
+.d-death-width-7 { width: 70%; }
+.d-death-width-8 { width: 80%; }
+.d-death-width-9 { width: 90%; }
+.d-death-width-10 { width: 100%; }
+.d-redrive-card > .o-collapsible { border: 0; background: transparent; }
+.d-redrive-card .d-button-primary, .d-redrive-card .d-button-primary .o-btn { width: 100%; }
+.d-redrive-card .d-button-primary .o-btn { justify-content: center; }
+.d-death-count .o-text { font-size: 34px; }
+.d-death-bar { width: 120px; }
+.d-death-title .o-text { font-size: 17px; }
+.d-death-number { min-width: 30px; text-align: right; }

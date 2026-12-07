@@ -199,12 +199,12 @@ export function DangerZone({ vhost, queue, messages, onPurged, onDeleted }: { vh
 }
 
 /** Everything below a queue's details. */
-export function QueueActions({ vhost, queue, messages, onChanged, onDeleted }: { vhost: string; queue: string; messages: number; onChanged: () => void; onDeleted: () => void }) {
+export function QueueActions({ vhost, queue, messages, onChanged, onDeleted, hideRedrive }: { hideRedrive?: boolean; vhost: string; queue: string; messages: number; onChanged: () => void; onDeleted: () => void }) {
   return <Stack gap="sm">
     <Heading level={2}>Actions</Heading>
     <PublishForm vhost={vhost} exchange="" queue={queue} onDone={onChanged}/>
     <GetMessages vhost={vhost} queue={queue}/>
-    <Redrive vhost={vhost} queue={queue} onDone={onChanged}/>
+    {!hideRedrive && <Redrive vhost={vhost} queue={queue} onDone={onChanged}/>}
     <DangerZone vhost={vhost} queue={queue} messages={messages} onPurged={onChanged} onDeleted={onDeleted}/>
   </Stack>
 }

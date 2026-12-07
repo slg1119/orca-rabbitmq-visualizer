@@ -15,6 +15,7 @@ import { FlowView } from './ui/flow'
 import type { Target } from './topology-model'
 import { ShellHeader, ShellTabs, ShellFooter, VIEWS } from './ui/shell'
 import { KitBox } from './ui/kit'
+import { DeathHeader, DeathReasons, loadDeathSummary, loadRedriveTargets, MoveMessages, Redrive } from './ui/redrive'
 import { QueuesList } from './ui/queues'
 
 const tab = atom('activeTab', 'overview', {persist:'plugin'})
@@ -65,7 +66,11 @@ async function refresh(initial = false) {
       listKinds.includes(view) ? await plugin.request('rmq.list',{kind:view as ListKind}) :
       await plugin.request(initial ? 'rmq.snapshot' : 'rmq.refresh')
     if (context?.signal.aborted || generation !== current) return
-    if (q) set(queueData,result as QueueDetail)
+    if (q) {
+      const wasOpen = read(queueData)
+      set(queueData,result as QueueDetail)
+      if (!wasOpen && isDeadLetter(q.vhost,q.name) && !read(readOnly)) await Promise.all([loadDeathSummary(q.vhost,q.name),loadRedriveTargets(q.vhost,q.name)])
+    }
     else if (x) set(exchangeData,result as ExchangeDetail)
     else if (listKinds.includes(view)) set(listData,result as ListResult)
     else showSnapshot(result as Snapshot)
@@ -84,6 +89,14 @@ async function refresh(initial = false) {
       if (generation !== current) void refresh()
     }
   }
+}
+function isDeadLetter(vhost:string, name:string) {
+  return read(snapshot).queues.some(q=>q.vhost===vhost && q.name===name && q.isDlq)
+}
+function refreshDeadLetter() {
+  const q = read(selectedQueue)
+  if (q && !read(readOnly)) void loadDeathSummary(q.vhost,q.name)
+  reload()
 }
 function navigate(action:()=>void) {
   generation++
@@ -229,7 +242,12 @@ export default function Panel() {
     {kind === 'overview' ? <Overview snapshot={s} queueHistory={read(queueHistory).queues} onOpen={(vhost,name)=>openTarget({kind:'queue',vhost,name})}/> : null}
     </Tab>
     <Tab value="flow" label="Flow">{kind==='flow'?<FlowView/>:null}</Tab>
-    <Tab value="queues" label="Queues">{kind==='queues' ? read(selectedQueue) ? <Stack gap="md"><Button variant="ghost" onPress={()=>navigate(()=>set(selectedQueue,null))}>← Queues</Button>{read(queueData)?<Stack gap="md"><QueueDetails detail={read(queueData)!}/>{ro?null:<QueueActions vhost={read(queueData)!.vhost} queue={read(queueData)!.name} messages={read(queueData)!.messages} onChanged={reload} onDeleted={()=>navigate(()=>{set(selectedQueue,null);set(queueData,null)})}/>}</Stack>:read(issue)?null:<Skeleton shape="block" label="Loading queue"/>}</Stack>:<Stack gap="md">
+    <Tab value="queues" label="Queues">{kind==='queues' ? read(selectedQueue) ? <Stack gap="md"><Button variant="ghost" onPress={()=>navigate(()=>set(selectedQueue,null))}>← Queues</Button>{read(queueData)?<Stack gap="md">{isDeadLetter(read(queueData)!.vhost,read(queueData)!.name) ? <Stack gap="md">
+      <DeathHeader vhost={read(queueData)!.vhost} queue={read(queueData)!.name} messages={read(queueData)!.messages} consumers={read(queueData)!.consumers} readOnly={ro}/>
+      {!ro && <Stack gap="sm"><Redrive vhost={read(queueData)!.vhost} queue={read(queueData)!.name} onDone={refreshDeadLetter} defaultOpen/><MoveMessages vhost={read(queueData)!.vhost} queue={read(queueData)!.name} queues={read(snapshot).queues.filter(q=>q.vhost===read(queueData)!.vhost).map(q=>q.name)} onDone={refreshDeadLetter}/><DeathReasons vhost={read(queueData)!.vhost} queue={read(queueData)!.name}/></Stack>}
+      <Collapsible title="Queue details"><QueueDetails detail={read(queueData)!}/></Collapsible>
+      {ro?null:<QueueActions hideRedrive vhost={read(queueData)!.vhost} queue={read(queueData)!.name} messages={read(queueData)!.messages} onChanged={refreshDeadLetter} onDeleted={()=>navigate(()=>{set(selectedQueue,null);set(queueData,null)})}/>}
+      </Stack> : <Stack gap="md"><QueueDetails detail={read(queueData)!}/>{ro?null:<QueueActions vhost={read(queueData)!.vhost} queue={read(queueData)!.name} messages={read(queueData)!.messages} onChanged={reload} onDeleted={()=>navigate(()=>{set(selectedQueue,null);set(queueData,null)})}/>}</Stack>}</Stack>:read(issue)?null:<Skeleton shape="block" label="Loading queue"/>}</Stack>:<Stack gap="md">
       <QueuesList snapshot={s} history={read(queueHistory).queues} onOpen={(vhost,name)=>openTarget({kind:'queue',vhost,name})}/>
       {ro?null:<AddQueue onDone={reload}/>}
     </Stack>:null}</Tab>
