@@ -8,7 +8,7 @@ import type { Snapshot } from '../model'
 import { ACTIVE_PROFILE_KEY, DEFAULT_PROFILE_ID, DEFAULT_PROFILE_NAME, PROFILES_KEY, isProdLike, maskUrl, parseProfiles, type Profile } from '../profiles'
 import type { ProfilesState, TestProfileInput, TestProfileResult } from '../protocol-profiles'
 import { KitBox } from './kit'
-import { run, StatusLine, TwoStep, isBusy } from './common'
+import { run, StatusLine, TwoStep, isBusy, statuses } from './common'
 
 type Draft = { id?: string; name: string; url: string; username: string; vhost: string; password: string; readOnly: boolean | null }
 const blank: Draft = { name: '', url: 'http://localhost:15672', username: 'guest', vhost: '', password: '', readOnly: null }
@@ -71,6 +71,7 @@ export function ProfileNotice({ snapshot: s }: { snapshot: Snapshot }) {
   const list = read(saved) ?? []
   const p = s.profile
   const detected = p?.detected ?? null
+  if (!detected && !read(statuses)['profile:activate']?.text && !read(statuses)['profile:saveDetected']?.text) return null
   const alreadySaved = detected && list.some(x => x.url === detected.url && x.username === detected.username && x.vhost === detected.vhost)
   return <Stack gap="xs">
     {detected ? <Row wrap gap="xs" align="center">

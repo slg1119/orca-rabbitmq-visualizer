@@ -1,10 +1,10 @@
 import { assert, mockHost, mount, test, hostError } from 'orca/testing'
 import * as panel from './panel'
-import { healthy, down } from './fixtures'
+import { healthy, down, warning } from './fixtures'
 test('renders stats and filters queues', async () => {
   const view = await mount(panel,{host:mockHost({requests:{'rmq.snapshot':()=>healthy,'rmq.refresh':()=>healthy}})})
   try {
-    assert.equal(view.find({text:'43'})?.text,'43')
+    assert.equal(view.find({text:/43 messages waiting/})?.text,'43 messages waiting')
     await view.select({label:'RabbitMQ views'},'queues')
     assert.equal(view.rowsOf({type:'Table'}).length,2)
     await view.type({label:'Filter queues'},'jobs',{replace:true})
@@ -34,7 +34,7 @@ test('recovers from idle snapshot and pauses refresh when off or hidden',async()
   try {
     assert.equal(view.find({text:'Loading'})?.text,'Loading')
     await pause(2300);await view.settled()
-    assert.equal(view.find({text:'43'})?.text,'43')
+    assert.equal(view.find({text:/43 messages waiting/})?.text,'43 messages waiting')
     assert.equal(refreshes>0,true)
     await view.press({ text: 'More ▾' })
     await view.press({ text: 'Connections' })
@@ -256,6 +256,24 @@ test('host navigation opens queue and exchange details and updates persisted tab
     assert.deepEqual(requests, [{ vhost: '/', name: 'jobs' }, { vhost: '/', name: 'events' }])
     await view.post('rmq.navigate', { tab: 'overview' })
     assert.equal(view.persisted.plugin.activeTab, 'overview')
+    assert.deepEqual(view.errors, [])
+  } finally { await view.unmount() }
+})
+
+
+test('overview alert and queue row navigation use their explicit queue targets', async () => {
+  const calls: unknown[] = []
+  const view = await mount(panel, { host: mockHost({ requests: {
+    'rmq.snapshot': () => warning, 'rmq.refresh': () => warning,
+    'rmq.queue': input => { calls.push(input); return jobsDetail }
+  } }) })
+  try {
+    await view.press({ text: 'Redrive' })
+    assert.equal(view.valueOf({ label: 'RabbitMQ views' }), 'queues')
+    assert.deepEqual(calls[0], { vhost: '/', name: 'jobs.dlq' })
+    await view.select({ label: 'RabbitMQ views' }, 'overview')
+    await view.press({ type: 'Button', text: 'jobs' })
+    assert.deepEqual(calls[1], { vhost: '/', name: 'jobs' })
     assert.deepEqual(view.errors, [])
   } finally { await view.unmount() }
 })

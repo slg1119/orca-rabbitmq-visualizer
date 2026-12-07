@@ -5,6 +5,7 @@ import type { ListResult, ListKind, QueueDetail, ExchangeDetail } from './consol
 import { QueueDetails, ExchangeDetails } from './ui/details'
 import { readOnly, disarm, disposeActions, applyCheckSeed, QueueActions, PublishForm, AddQueue, CloseConnection } from './ui/actions'
 import { Overview } from './ui/overview'
+import { appendQueueHistory, emptyQueueHistory } from './ui/overview-model'
 import { setupWatchlist, setWatchlistProfile } from './ui/watchlist'
 import { ProfilesSection, setupProfiles } from './ui/profiles'
 import { passwordKey } from './profiles'
@@ -13,6 +14,7 @@ import { AdminView, loadAdmin } from './ui/admin'
 import { FlowView } from './ui/flow'
 import type { Target } from './topology-model'
 import { ShellHeader, ShellTabs, ShellFooter, VIEWS } from './ui/shell'
+import { KitBox } from './ui/kit'
 
 const tab = atom('activeTab', 'overview', {persist:'plugin'})
 const interval = atom('refreshInterval', '5', {persist:'plugin'})
@@ -31,6 +33,7 @@ let lastTick = 0
 let previousVisible = false
 const listKinds = ['connections','channels','exchanges']
 const snapshot = atom<Snapshot>('snapshot', emptySnapshot(DEFAULT_CONFIG.url))
+const queueHistory = atom(emptyQueueHistory())
 const filter = atom('filter', '', { persist: 'plugin' })
 const hideEmpty = atom('hideEmpty', false, { persist: 'plugin' })
 const sort = atom<TableSort>('sort', { column: 'ready', direction: 'desc' }, { persist: 'plugin' })
@@ -129,6 +132,7 @@ let shownProfile = ''
 /** Sets the snapshot and, when its profile changed, the read-only flag, URL, user and watchlist key. */
 function showSnapshot(value: Snapshot) {
   set(snapshot, value)
+  set(queueHistory, appendQueueHistory(read(queueHistory), value))
   const p = value.profile
   const key = p ? JSON.stringify([p.id, p.readOnly, p.url, p.username]) : ''
   if (!p || key === shownProfile) return
@@ -245,7 +249,7 @@ export default function Panel() {
     {read(issue) ? <Callout tone="danger">{read(issue)}</Callout> : null}
     <ShellTabs label="RabbitMQ views" value={kind} onChange={changeTab} overflowTabs={overflowTabs}>
     <Tab value="overview" label="Overview">
-    {kind === 'overview' ? <Overview snapshot={s}/> : null}
+    {kind === 'overview' ? <Overview snapshot={s} queueHistory={read(queueHistory).queues} onOpen={(vhost,name)=>openTarget({kind:'queue',vhost,name})}/> : null}
     </Tab>
     <Tab value="flow" label="Flow">{kind==='flow'?<FlowView/>:null}</Tab>
     <Tab value="queues" label="Queues">{kind==='queues' ? read(selectedQueue) ? <Stack gap="md"><Button variant="ghost" onPress={()=>navigate(()=>set(selectedQueue,null))}>← Queues</Button>{read(queueData)?<Stack gap="md"><QueueDetails detail={read(queueData)!}/>{ro?null:<QueueActions vhost={read(queueData)!.vhost} queue={read(queueData)!.name} messages={read(queueData)!.messages} onChanged={reload} onDeleted={()=>navigate(()=>{set(selectedQueue,null);set(queueData,null)})}/>}</Stack>:read(issue)?null:<Skeleton shape="block" label="Loading queue"/>}</Stack>:<Stack gap="md">
@@ -259,12 +263,14 @@ export default function Panel() {
     <Tab value="exchanges" label="Exchanges">{kind==='exchanges' ? read(selectedExchange) ? <Stack gap="md"><Button variant="ghost" onPress={()=>navigate(()=>set(selectedExchange,null))}>← Exchanges</Button>{read(exchangeData)?<Stack gap="md"><ExchangeDetails detail={read(exchangeData)!}/>{ro?null:read(exchangeData)!.internal?<Text muted size="xs">Internal exchanges do not accept published messages.</Text>:<PublishForm vhost={read(exchangeData)!.vhost} exchange={read(exchangeData)!.name} onDone={reload}/>}</Stack>:read(issue)?null:<Skeleton shape="block" label="Loading exchange"/>}</Stack>:listTable:null}</Tab>
     <Tab value="topology" label="Topology">{kind==='topology'?<TopologyView onOpen={openTarget} failed={!!read(issue)}/>:null}</Tab>
     </ShellTabs>
+    <KitBox className="d-shell-extra" gap="xs">
     <ProfilesSection snapshot={s} onChanged={profileChanged}/>
     <Collapsible title="Connection" defaultOpen={s.status === 'error'}>
       <KeyValue items={[{label:'Profile',value:s.profile?.name ?? 'Default'},{label:'URL',value:read(url)},{label:'Username',value:read(username)}]}/>
       <Input label="Password" type="password" value={read(password)} onChange={v => set(password,v)}/>
       <Row wrap><Button onPress={() => changePassword(false)}>Save password</Button><Button variant="outline" onPress={() => changePassword(true)}>Clear</Button></Row>
     </Collapsible>
+    </KitBox>
     <ShellFooter interval={read(interval)} pinned={s.profile?.pinned === true} url={read(url)} updated={read(updated)}/>
   </Stack>
 }

@@ -48,7 +48,10 @@ export function Spark({ values, tone = 'neutral' }: { values: number[]; tone?: K
 export type ChartSeries = { label: string; values: number[]; tone: KitTone }
 export function AreaChart({ series, height = 100, axis }: { series: ChartSeries[]; height?: number; axis?: string[] }) {
   const values = series.flatMap(s => s.values)
-  const bounds = { min: Math.min(0, ...values), max: Math.max(0, ...values) }
+  const min = values.length ? Math.min(...values) : 0
+  const max = values.length ? Math.max(...values) : 0
+  const pad = (max - min) * .1
+  const bounds = { min: Math.max(0, min - pad), max: max + pad }
   return <KitBox className="d-area-chart" gap="xs">
     <Row wrap gap="md">{series.map(s => <KitBox className={`d-chart-legend d-chart-tone-${s.tone}`} direction="row" align="center" gap="xs"><Text size="xs">{s.label}</Text></KitBox>)}</Row>
     <Chart width={400} height={height} label={series.map(s => s.label).join(' / ') + ' trend'} paths={series.map((s, i) => {
@@ -91,12 +94,12 @@ export function ChipGroup<T extends string>({ options, value, onChange }: { opti
 
 export type MenuItem = { label: string; onPress: Press; checked?: boolean; disabled?: boolean }
 const activeMenu = atom<string | null>(null)
-export function MenuButton({ label, icon, id, items }: { label?: string; icon?: string; id?: string; items: MenuItem[] }) {
+export function MenuButton({ label, icon, id, items, accessibleLabel }: { label?: string; icon?: string; id?: string; items: MenuItem[]; accessibleLabel?: string }) {
   const title = label ?? (icon === 'more' ? '⋯' : icon) ?? '⋯'
   const key = id ?? title
   const open = read(activeMenu) === key
   return <KitBox className="d-menu" onMenuDismiss={open ? () => set(activeMenu, null) : undefined}>
-    {icon && !label ? <IconButton icon={icon as Parameters<typeof IconButton>[0]['icon']} label={title} size="sm" onPress={() => set(activeMenu, open ? null : key)}/> : <CatalogButton size="sm" variant="ghost" onPress={() => set(activeMenu, open ? null : key)}>{title}</CatalogButton>}
+    {icon && !label ? <IconButton icon={icon as Parameters<typeof IconButton>[0]['icon']} label={accessibleLabel ?? title} size="sm" onPress={() => set(activeMenu, open ? null : key)}/> : <CatalogButton size="sm" variant="ghost" onPress={() => set(activeMenu, open ? null : key)}>{title}</CatalogButton>}
     {open && <KitBox className="d-menu-popup" gap="none">
       {items.map(item => <CatalogButton variant="ghost" size="sm" icon={item.checked ? 'check' : undefined} disabled={item.disabled} onPress={() => { set(activeMenu, null); return item.onPress() }}>{item.label}</CatalogButton>)}
     </KitBox>}

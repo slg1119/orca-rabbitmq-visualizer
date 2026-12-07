@@ -120,6 +120,8 @@ export type Snapshot = {
   history: HistoryPoint[]
   /** The threshold metric (watched values and per-queue thresholds use it). */
   metric: ThresholdMetric
+  /** Effective broker thresholds, for per-queue overview badges. */
+  thresholds?: { warnAt: number; dangerAt: number }
   /** Pinned queues in watchlist order, found even outside the top MAX_QUEUES. */
   watched: WatchedQueue[]
   /** Bucketed series per range from the persisted history; null until the worker has some. */
@@ -330,6 +332,7 @@ export function summarize(
     reasons,
     history,
     metric: config.metric,
+    thresholds: { warnAt: config.warnAt, dangerAt: config.dangerAt },
     watched: [],
     trends: null
   }

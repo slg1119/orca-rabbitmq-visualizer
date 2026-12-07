@@ -297,7 +297,7 @@ html, body { margin: 0; background: var(--bg); color: var(--fg); font: 12.5px/1.
 .d-stat > .o-text:first-child { font-size: 17px; line-height: 1.2; letter-spacing: -.02em; }
 .d-stat > .o-text:last-child { opacity: .75; }
 .d-hero { background: var(--d-brand-gradient); color: #1d0f17; border-radius: var(--d-radius-lg); padding: 16px 16px 0 !important; overflow: hidden; }
-.d-hero-status { opacity: .78; display: flex; flex-direction: row; align-items: center; gap: 7px; }
+.o-box.d-hero-status { opacity: .78; display: flex; flex-direction: row; align-items: center; gap: 7px; }
 .d-hero-status::before, .d-action-copy::before { content: ''; display: block; width: 7px; height: 7px; border-radius: 50%; flex: none; background: currentColor; }
 .d-hero-headline .o-text { font-size: 20px; line-height: 1.2; letter-spacing: -.02em; font-weight: 700; }
 .d-hero-detail { opacity: .78; }
@@ -337,3 +337,61 @@ html, body { margin: 0; background: var(--bg); color: var(--fg); font: 12.5px/1.
 }
 .d-shell-footer { border-top: 1px solid var(--d-divider); margin-top: 16px; padding-top: 14px !important; color: var(--d-text-muted); font-size: 11px; }
 .d-shell-footer .o-link { color: var(--d-text-secondary); }
+
+/* Design D overview */
+.d-overview-grid { gap: 32px; padding-top: 8px !important; }
+.o-box.d-overview-col { display: contents; }
+.d-overview-hero { order: 1; }
+.d-overview-attention { order: 2; }
+.d-overview-watched { order: 3; }
+.d-overview-queues { order: 4; }
+.d-overview-throughput { order: 5; }
+.d-overview-nodes { order: 6; }
+.d-queue-number { width: 48px; text-align: right; font-variant-numeric: tabular-nums; }
+.d-overview-throughput .o-select { border: 0; min-height: 24px; background: var(--d-surface-raised); }
+.d-watch-row { padding-block: 6px !important; }
+.d-watch-row + .d-watch-row { border-top: 1px solid var(--d-divider); }
+.d-watch-row .d-list-row { padding: 0 !important; }
+.d-watch-row .d-list-trailing { gap: 4px; }
+.d-thin-bar .o-progress { height: 4px; border: 0; background: var(--d-divider); }
+.d-thin-bar .o-progress-bar { background: var(--d-text-secondary); }
+.d-thin-bar.alarm .o-progress-bar { background: var(--d-danger); }
+.d-thin-bar.warn .o-progress-bar { background: var(--d-warning); }
+@media (min-width: 860px) {
+  .o-box.d-overview-grid { flex-direction: row; gap: 48px; }
+  .o-box.d-overview-col { display: flex; flex-direction: column; gap: 36px; min-width: 0; }
+  .d-overview-col.left { flex: 1.2; }
+  .d-overview-col.right { flex: 1; }
+  .d-hero { padding: 20px 20px 0 !important; }
+  .d-hero-headline .o-text { font-size: 24px; }
+  .d-hero-chart { margin: -8px -20px 0; }
+  .d-hero-stats { gap: 24px !important; }
+}
+
+/* Match the mock's breathing room and visual hierarchy, while retaining all controls. */
+#root:has(.d-shell-header) { padding: 4px 20px 24px; }
+.d-shell-header { min-height: 48px; }
+.d-shell-tabs .o-tablist { gap: clamp(4px, 2.7vw, 18px); }
+.d-shell-tabs .o-tab { font-size: 12.5px; }
+.d-shell-tabs .o-tablist { margin-inline: -20px; padding-inline: 20px; }
+.d-shell-tabs .d-more-tab > .d-menu > .o-btn { font-size: 12.5px; }
+.d-overview-grid .d-section-header > .o-text:first-child { font-size: 12.5px; font-weight: 500; }
+.d-overview-grid .d-list-title > .o-btn { font-size: 13px; font-weight: 500; }
+.d-overview-grid .d-list-title > .o-text { font-size: 13px; }
+.d-overview-grid .d-action-copy > .o-text:first-child { font-size: 13px; }
+.d-overview-grid .d-action-row { min-height: 54px; }
+.d-chart-compact .d-chart-tone-neutral { --chart-color: var(--d-text-muted); }
+.d-area-chart .d-chart-fill { opacity: .06; }
+.d-shell-extra > .o-collapsible { border: 0; background: transparent; }
+.d-shell-extra > .o-collapsible > .o-summary { padding-inline: 0; color: var(--d-text-secondary); }
+.d-shell-footer { margin-top: 4px; }
+@media (min-width: 860px) {
+  #root:has(.d-shell-header) { padding: 4px 32px 28px; }
+  .d-shell-tabs .o-tablist { margin-inline: -32px; padding-inline: 32px; }
+}
+@media (max-width: 410px) {
+  #root:has(.d-shell-header) { padding-inline: 10px; }
+  .d-shell-tabs .o-tablist { margin-inline: -10px; padding-inline: 10px; gap: 5px; }
+  .d-shell-tabs .o-tab, .d-shell-tabs .d-more-tab > .d-menu > .o-btn { font-size: 11.5px; }
+  .d-watch-row .d-chart-compact { display: none; }
+}
