@@ -215,20 +215,7 @@ export async function publish(c: Config, p: string, input: PublishInput): Promis
   }
   if (input.contentType) properties.content_type = input.contentType
   if (input.headers && Object.keys(input.headers).length) properties.headers = input.headers
-  const exchange = input.exchange || 'amq.default'
-  const out = await api<{ routed?: boolean }>(
-    c,
-    p,
-    'POST',
-    `/api/exchanges/${v(input.vhost)}/${n(exchange)}/publish`,
-    {
-      properties,
-      routing_key: input.routingKey,
-      payload: input.payload,
-      payload_encoding: input.payloadEncoding ?? 'string'
-    }
-  )
-  return { routed: out?.routed === true }
+  return publishRaw(c, p, input.vhost, input.exchange ?? '', input.routingKey, properties, input.payload, input.payloadEncoding ?? 'string')
 }
 
 /**
