@@ -314,3 +314,26 @@ html, body { margin: 0; background: var(--bg); color: var(--fg); font: 12.5px/1.
 .d-menu-popup .o-btn { width: 100%; justify-content: flex-start; border: 0; }
 .d-list-row.clickable { cursor: pointer; }
 .d-list-row.clickable:hover { background: var(--d-surface-hover); }
+
+/* Design D shell */
+.d-shell-header { min-height: 40px; }
+.d-broker { flex: 1; min-width: 0; }
+.d-broker-status { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--chart-color); box-shadow: 0 0 0 3px color-mix(in srgb, var(--chart-color) 15%, transparent); }
+.d-broker-status .o-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.d-profile-pill { max-width: 40%; flex: 0 1 auto; min-width: 0; }
+.d-profile-pill .o-select { background: var(--d-surface-raised); border: 0; border-radius: var(--d-radius-md); color: var(--d-text-primary); text-overflow: ellipsis; min-width: 0; }
+.d-shell-header > .o-btn, .d-shell-header .d-menu > .o-btn { color: var(--d-text-secondary); }
+.d-shell-tabs .o-tablist { flex-wrap: nowrap; gap: clamp(3px, 1.4vw, 18px); }
+.d-shell-tabs .o-tab { padding: 10px 0 11px; font-size: 12px; border-bottom-color: transparent; }
+.d-shell-tabs .o-tab.selected { border-bottom-color: var(--d-text-primary); }
+.d-shell-tabs .d-overflow-tab { display: none; }
+.d-more-tab { display: flex; align-items: center; min-width: 0; margin-bottom: -1px; border-bottom: 2px solid transparent; }
+.d-more-tab.selected { border-bottom-color: var(--d-text-primary); }
+.d-more-tab > .d-menu > .o-btn { padding: 0; color: var(--d-text-muted); font-size: 12px; }
+.d-more-tab.selected > .d-menu > .o-btn { color: var(--d-text-primary); }
+@media (min-width: 720px) {
+  .d-shell-tabs .d-overflow-tab { display: inline-flex; }
+  .d-more-tab { display: none; }
+}
+.d-shell-footer { border-top: 1px solid var(--d-divider); margin-top: 16px; padding-top: 14px !important; color: var(--d-text-muted); font-size: 11px; }
+.d-shell-footer .o-link { color: var(--d-text-secondary); }

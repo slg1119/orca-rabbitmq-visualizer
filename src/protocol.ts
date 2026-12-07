@@ -18,5 +18,6 @@ declare module 'orca' {
   }
   interface PluginPanelEvents {
     'rmq.updated': Snapshot
+    'rmq.navigate': { tab: string; queue?: { vhost: string; name: string }; exchange?: { vhost: string; name: string } }
   }
 }

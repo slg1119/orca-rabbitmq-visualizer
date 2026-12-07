@@ -36,7 +36,8 @@ test('recovers from idle snapshot and pauses refresh when off or hidden',async()
     await pause(2300);await view.settled()
     assert.equal(view.find({text:'43'})?.text,'43')
     assert.equal(refreshes>0,true)
-    await view.select({label:'RabbitMQ views'},'connections')
+    await view.press({ text: 'More ▾' })
+    await view.press({ text: 'Connections' })
     const before=lists
     await pause(2300);await view.settled()
     assert.equal(lists>before,true)
@@ -47,7 +48,8 @@ test('recovers from idle snapshot and pauses refresh when off or hidden',async()
     await view.setVisible(true)
     await pause(400);await view.settled()
     assert.equal(lists>hidden,true)
-    await view.select({label:'Auto refresh'},'0')
+    await view.press({text:'⋯'})
+    await view.press({text:'Auto refresh off'})
     const off=lists
     await pause(2300)
     assert.equal(lists,off)
@@ -187,7 +189,8 @@ test('readOnly hides every mutating control', async () => {
     assert.equal(view.find({ label: 'Danger zone' }), null)
     await view.press({ text: '← Queues' })
     assert.equal(view.find({ label: 'Add queue' }), null)
-    await view.select({ label: 'RabbitMQ views' }, 'connections')
+    await view.press({ text: 'More ▾' })
+    await view.press({ text: 'Connections' })
     await view.selectRows({ label: 'connections' }, ['["/","local connection"]']).catch(() => {})
     assert.equal(view.find({ text: 'Close connection' }), null)
     assert.deepEqual(view.errors, [])
@@ -202,7 +205,8 @@ test('connections: selecting a row offers a two-step close; add queue declares',
     'rmq.declareQueue': (input: never) => { declared.push(input); return { ok: true } }
   }) })
   try {
-    await view.select({ label: 'RabbitMQ views' }, 'connections')
+    await view.press({ text: 'More ▾' })
+    await view.press({ text: 'Connections' })
     await view.selectRows({ label: 'connections' }, ['["/","local connection"]'])
     await view.press({ type: 'Button', text: 'Close connection' })
     assert.equal(closed.length, 0)
@@ -231,6 +235,27 @@ test('auto refresh keeps drafts and never gets messages', async () => {
     assert.equal(queueLoads > before, true)
     assert.equal(peeks, 0)
     assert.equal(view.valueOf({ label: 'Payload' }), 'draft text')
+    assert.deepEqual(view.errors, [])
+  } finally { await view.unmount() }
+})
+
+
+test('host navigation opens queue and exchange details and updates persisted tab', async () => {
+  const requests: unknown[] = []
+  const view = await mount(panel, { host: mockHost({ requests: {
+    'rmq.snapshot': () => healthy, 'rmq.refresh': () => healthy,
+    'rmq.queue': input => { requests.push(input); return jobsDetail },
+    'rmq.exchange': input => { requests.push(input); return eventsDetail }
+  } }) })
+  try {
+    await view.post('rmq.navigate', { tab: 'queues', queue: { vhost: '/', name: 'jobs' } })
+    assert.equal(view.valueOf({ label: 'RabbitMQ views' }), 'queues')
+    assert.equal(view.rowsOf({ label: 'Consumers' }).length, 1)
+    await view.post('rmq.navigate', { tab: 'exchanges', exchange: { vhost: '/', name: 'events' } })
+    assert.equal(view.valueOf({ label: 'RabbitMQ views' }), 'exchanges')
+    assert.deepEqual(requests, [{ vhost: '/', name: 'jobs' }, { vhost: '/', name: 'events' }])
+    await view.post('rmq.navigate', { tab: 'overview' })
+    assert.equal(view.persisted.plugin.activeTab, 'overview')
     assert.deepEqual(view.errors, [])
   } finally { await view.unmount() }
 })

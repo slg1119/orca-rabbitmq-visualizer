@@ -1,17 +1,18 @@
-import { atom, read, set, plugin, settings, secrets, Stack, Row, Grid, Box, Heading, Text, Badge, IconButton, Button, Input, Switch, Table, Callout, Progress, Code, RelativeTime, Collapsible, Skeleton, KeyValue, Tabs, Tab, Select, Link, type PanelContext, type TableSort } from 'orca'
-import { DEFAULT_CONFIG, emptySnapshot, errorSnapshot, formatCompact, formatRate, formatBytes, formatInt, sparkline, hostOf, type Snapshot, type QueueRow } from './model'
+import { atom, read, set, plugin, settings, secrets, Stack, Row, Heading, Text, Button, Input, Switch, Table, Callout, Collapsible, Skeleton, KeyValue, Tab, type PanelContext, type TableSort } from 'orca'
+import { DEFAULT_CONFIG, emptySnapshot, errorSnapshot, formatRate, type Snapshot, type QueueRow } from './model'
 
 import type { ListResult, ListKind, QueueDetail, ExchangeDetail } from './console-model'
 import { QueueDetails, ExchangeDetails } from './ui/details'
 import { readOnly, disarm, disposeActions, applyCheckSeed, QueueActions, PublishForm, AddQueue, CloseConnection } from './ui/actions'
 import { Overview } from './ui/overview'
 import { setupWatchlist, setWatchlistProfile } from './ui/watchlist'
-import { ProfileHeader, ProfilesSection, setupProfiles } from './ui/profiles'
+import { ProfilesSection, setupProfiles } from './ui/profiles'
 import { passwordKey } from './profiles'
 import { TopologyView, loadTopology, expandTopologyOnLoad } from './ui/topology'
 import { AdminView, loadAdmin } from './ui/admin'
 import { FlowView } from './ui/flow'
 import type { Target } from './topology-model'
+import { ShellHeader, ShellTabs, ShellFooter, VIEWS } from './ui/shell'
 
 const tab = atom('activeTab', 'overview', {persist:'plugin'})
 const interval = atom('refreshInterval', '5', {persist:'plugin'})
@@ -90,6 +91,18 @@ function navigate(action:()=>void) {
   set(issue,'')
   void refresh()
 }
+function changeTab(v: string) {
+  navigate(()=>{set(tab,v);set(listData,null);set(selectedQueue,null);set(selectedExchange,null);set(selectedConnection,null);set(listSort,{column:'name',direction:'asc'})})
+}
+function handleNavigation(value: unknown) {
+  if (!value || typeof value !== 'object') return
+  const event = value as { tab?: unknown; queue?: { vhost?: unknown; name?: unknown }; exchange?: { vhost?: unknown; name?: unknown } }
+  if (typeof event.tab !== 'string' || !VIEWS.some(v => v === event.tab)) return
+  const target = event.tab === 'queues' ? event.queue : event.tab === 'exchanges' ? event.exchange : undefined
+  if (target && typeof target.vhost === 'string' && typeof target.name === 'string') {
+    openTarget({ kind: event.tab === 'queues' ? 'queue' : 'exchange', vhost: target.vhost, name: target.name })
+  } else changeTab(event.tab)
+}
 /** Opens a queue or exchange detail from another tab (Topology). */
 function openTarget(t: Target) {
   navigate(()=>{
@@ -148,6 +161,7 @@ export function setup(ctx: PanelContext) {
       if (read(tab) === 'overview' || (read(tab) === 'queues' && !read(selectedQueue))) set(updated,value.fetchedAt)
     }
   }))
+  ctx.subscriptions.push(plugin.on('rmq.navigate', handleNavigation))
   ctx.subscriptions.push(settings.onDidChange(() => { void connection().catch(e => set(issue, String(e))) }))
   ctx.subscriptions.push(setupWatchlist())
   ctx.subscriptions.push(setupProfiles())
@@ -220,28 +234,20 @@ export default function Panel() {
       }
       return {key:JSON.stringify(['vhost' in r ? r.vhost : '',r.name]),cells}
     })} sort={read(listSort)} onSortChange={v=>set(listSort,v)} selectionMode={pickable?'single':'none'} selected={kind==='connections' && pickedConnection ? [JSON.stringify([pickedConnection.vhost,pickedConnection.name])] : undefined} onSelectionChange={({keys})=>onListSelection(keys[0])} onRowAction={({key})=>onListSelection(key)} loading={read(busy) && !listRows.length} emptyText="No rows." maxHeight="lg"/>
+  const overflowTabs = {
+    connections: <Tab value="connections" label="Connections">{kind==='connections'?<Stack gap="md">{listTable}{pickedConnection?<CloseConnection name={pickedConnection.name} label={pickedConnection.client || pickedConnection.name} onDone={()=>{set(selectedConnection,null);reload()}}/>:!ro && connectionRows.length?<Text muted size="xs">Select a connection to close it.</Text>:null}</Stack>:null}</Tab>,
+    channels: <Tab value="channels" label="Channels">{kind==='channels'?listTable:null}</Tab>,
+    admin: <Tab value="admin" label="Admin">{kind==='admin'?<AdminView/>:null}</Tab>
+  }
   return <Stack gap="md">
-    <Row justify="between">
-      <Heading>RabbitMQ</Heading>
-      <Row gap="xs">
-        <Badge tone={s.status === 'idle' ? 'neutral' : s.level === 'ok' ? 'success' : s.level}>{s.status === 'idle' ? 'Loading' : s.status === 'error' ? 'Down' : s.level === 'ok' ? 'OK' : s.level === 'danger' ? 'Critical' : 'Warning'}</Badge>
-        <IconButton icon="refresh" label="Refresh now" disabled={read(busy)} onPress={()=>refresh()}/>
-      </Row>
-    </Row>
-    <Row wrap><Select label="Auto refresh" value={read(interval)} options={['0','2','5','10','30','60'].map(v=>({value:v,label:v==='0'?'Off':`Every ${v} s`}))} onChange={v=>{set(interval,v);if(v!=='0') void refresh()}}/><Link href={read(url)}>Open Management UI</Link></Row>
-    <ProfileHeader snapshot={s} onChanged={profileChanged}/>
-    {read(updated)>0?<Text muted size="xs">Updated <RelativeTime at={read(updated)}/></Text>:null}
-    <Text muted size="xs">{[s.cluster, s.version, hostOf(s.url)].filter(Boolean).join(' · ')}</Text>
+    <ShellHeader snapshot={s} interval={read(interval)} onInterval={v=>{set(interval,v);if(v!=='0') void refresh()}} busy={read(busy)} refresh={()=>refresh()} onProfileChanged={profileChanged} url={read(url)}/>
     {s.status === 'error' ? <Callout tone="danger" title="Connection failed"><Text>{s.error}</Text><Text muted>Check URL/user in Settings → Plugins → RabbitMQ Visualizer, or set the password below.</Text></Callout> : null}
     {read(issue) ? <Callout tone="danger">{read(issue)}</Callout> : null}
-    <Tabs label="RabbitMQ views" value={kind} onChange={v=>navigate(()=>{set(tab,v);set(listData,null);set(selectedQueue,null);set(selectedExchange,null);set(selectedConnection,null);set(listSort,{column:'name',direction:'asc'})})}>
+    <ShellTabs label="RabbitMQ views" value={kind} onChange={changeTab} overflowTabs={overflowTabs}>
     <Tab value="overview" label="Overview">
     {kind === 'overview' ? <Overview snapshot={s}/> : null}
     </Tab>
     <Tab value="flow" label="Flow">{kind==='flow'?<FlowView/>:null}</Tab>
-    <Tab value="connections" label="Connections">{kind==='connections'?<Stack gap="md">{listTable}{pickedConnection?<CloseConnection name={pickedConnection.name} label={pickedConnection.client || pickedConnection.name} onDone={()=>{set(selectedConnection,null);reload()}}/>:!ro && connectionRows.length?<Text muted size="xs">Select a connection to close it.</Text>:null}</Stack>:null}</Tab>
-    <Tab value="channels" label="Channels">{kind==='channels'?listTable:null}</Tab>
-    <Tab value="exchanges" label="Exchanges">{kind==='exchanges' ? read(selectedExchange) ? <Stack gap="md"><Button variant="ghost" onPress={()=>navigate(()=>set(selectedExchange,null))}>← Exchanges</Button>{read(exchangeData)?<Stack gap="md"><ExchangeDetails detail={read(exchangeData)!}/>{ro?null:read(exchangeData)!.internal?<Text muted size="xs">Internal exchanges do not accept published messages.</Text>:<PublishForm vhost={read(exchangeData)!.vhost} exchange={read(exchangeData)!.name} onDone={reload}/>}</Stack>:read(issue)?null:<Skeleton shape="block" label="Loading exchange"/>}</Stack>:listTable:null}</Tab>
     <Tab value="queues" label="Queues">{kind==='queues' ? read(selectedQueue) ? <Stack gap="md"><Button variant="ghost" onPress={()=>navigate(()=>set(selectedQueue,null))}>← Queues</Button>{read(queueData)?<Stack gap="md"><QueueDetails detail={read(queueData)!}/>{ro?null:<QueueActions vhost={read(queueData)!.vhost} queue={read(queueData)!.name} messages={read(queueData)!.messages} onChanged={reload} onDeleted={()=>navigate(()=>{set(selectedQueue,null);set(queueData,null)})}/>}</Stack>:read(issue)?null:<Skeleton shape="block" label="Loading queue"/>}</Stack>:<Stack gap="md">
       <Heading level={2}>Queues</Heading>
       {ro?null:<AddQueue onDone={reload}/>}
@@ -250,14 +256,15 @@ export default function Panel() {
       <Text muted size="xs">{rows.length} of {s.queueCount} queues</Text>
       <Table label="Queues" columns={[...columns]} rows={rows.map(q => ({key:q.key,cells:{name:q.name+(q.isDlq?' (DLQ)':''),vhost:q.vhost,ready:q.ready,unacked:q.unacked,consumers:q.consumers,publishRate:formatRate(q.publishRate),deliverRate:formatRate(q.deliverRate)}}))} sort={order} onSortChange={v => set(sort,v)} emptyText="No matching queues." maxHeight="lg" selectionMode="single" onSelectionChange={({keys})=>openQueue(keys[0])} onRowAction={({key})=>openQueue(key)}/>
     </Stack>:null}</Tab>
+    <Tab value="exchanges" label="Exchanges">{kind==='exchanges' ? read(selectedExchange) ? <Stack gap="md"><Button variant="ghost" onPress={()=>navigate(()=>set(selectedExchange,null))}>← Exchanges</Button>{read(exchangeData)?<Stack gap="md"><ExchangeDetails detail={read(exchangeData)!}/>{ro?null:read(exchangeData)!.internal?<Text muted size="xs">Internal exchanges do not accept published messages.</Text>:<PublishForm vhost={read(exchangeData)!.vhost} exchange={read(exchangeData)!.name} onDone={reload}/>}</Stack>:read(issue)?null:<Skeleton shape="block" label="Loading exchange"/>}</Stack>:listTable:null}</Tab>
     <Tab value="topology" label="Topology">{kind==='topology'?<TopologyView onOpen={openTarget} failed={!!read(issue)}/>:null}</Tab>
-    <Tab value="admin" label="Admin">{kind==='admin'?<AdminView/>:null}</Tab>
-    </Tabs>
+    </ShellTabs>
     <ProfilesSection snapshot={s} onChanged={profileChanged}/>
     <Collapsible title="Connection" defaultOpen={s.status === 'error'}>
       <KeyValue items={[{label:'Profile',value:s.profile?.name ?? 'Default'},{label:'URL',value:read(url)},{label:'Username',value:read(username)}]}/>
       <Input label="Password" type="password" value={read(password)} onChange={v => set(password,v)}/>
       <Row wrap><Button onPress={() => changePassword(false)}>Save password</Button><Button variant="outline" onPress={() => changePassword(true)}>Clear</Button></Row>
     </Collapsible>
+    <ShellFooter interval={read(interval)} pinned={s.profile?.pinned === true} url={read(url)} updated={read(updated)}/>
   </Stack>
 }

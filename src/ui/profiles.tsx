@@ -7,6 +7,7 @@ import '../protocol-profiles'
 import type { Snapshot } from '../model'
 import { ACTIVE_PROFILE_KEY, DEFAULT_PROFILE_ID, DEFAULT_PROFILE_NAME, PROFILES_KEY, isProdLike, maskUrl, parseProfiles, type Profile } from '../profiles'
 import type { ProfilesState, TestProfileInput, TestProfileResult } from '../protocol-profiles'
+import { KitBox } from './kit'
 import { run, StatusLine, TwoStep, isBusy } from './common'
 
 type Draft = { id?: string; name: string; url: string; username: string; vhost: string; password: string; readOnly: boolean | null }
@@ -44,7 +45,14 @@ const draftReadOnly = (d: Draft) => d.readOnly ?? (d.id === undefined && isProdL
 // ---------------------------------------------------------------------------
 // Header
 
-/** Profile Select, pin toggle and the detected-profile badge. `onChanged` reloads the panel's view. */
+function activateProfile(id: string, onChanged: () => void, pinned?: boolean) {
+  return run('profile:activate', () => plugin.request('rmq.profiles.activate', pinned === undefined ? { id } : { id, pinned }), r => { apply(r); return {} }).then(onChanged)
+}
+export function pinProfile(pinned: boolean, onChanged: () => void) {
+  return activateProfile(read(storedActive), onChanged, pinned)
+}
+
+/** Profile switcher pill; pin is now in the shell menu. */
 export function ProfileHeader({ snapshot: s, onChanged }: { snapshot: Snapshot; onChanged: () => void }) {
   const list = read(saved) ?? []
   const p = s.profile
@@ -56,13 +64,15 @@ export function ProfileHeader({ snapshot: s, onChanged }: { snapshot: Snapshot; 
     ...(detected ? [{ value: detected.id, label: `${detected.name} (.env)` }] : [])
   ]
   if (!options.some(o => o.value === value)) options.push({ value, label: p?.name ?? value })
-  const activate = (id: string, pinned?: boolean) => run('profile:activate', () => plugin.request('rmq.profiles.activate', pinned === undefined ? { id } : { id, pinned }), r => { apply(r); return {} }).then(onChanged)
+  return <KitBox className="d-profile-pill"><Select label="Broker profile" labelHidden value={value} options={options} disabled={isBusy('profile:activate')} onChange={id => { void activateProfile(id, onChanged) }}/></KitBox>
+}
+
+export function ProfileNotice({ snapshot: s }: { snapshot: Snapshot }) {
+  const list = read(saved) ?? []
+  const p = s.profile
+  const detected = p?.detected ?? null
   const alreadySaved = detected && list.some(x => x.url === detected.url && x.username === detected.username && x.vhost === detected.vhost)
   return <Stack gap="xs">
-    <Row wrap gap="sm" align="end">
-      <Select label="Broker profile" value={value} options={options} disabled={isBusy('profile:activate')} onChange={id => { void activate(id) }}/>
-      <Switch label="Pin profile" checked={p?.pinned === true} disabled={isBusy('profile:activate')} onChange={pinned => { void activate(read(storedActive), pinned) }}/>
-    </Row>
     {detected ? <Row wrap gap="xs" align="center">
       <Badge tone="accent">Detected from .env</Badge>
       <Text muted size="xs">{detected.name} · {detected.url} · {detected.source} in {detected.files.join(', ')}{p?.kind !== 'workspace' ? ' (not in use: a profile is pinned)' : ''}</Text>

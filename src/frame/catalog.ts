@@ -311,7 +311,8 @@ export function Collapsible({ title, description, open, defaultOpen, disabled, o
 
 type TabProps = WithChildren & { value: string; label: string; icon?: string; disabled?: boolean }
 export function Tab(_: TabProps): VNode | null { return null }
-export function Tabs({ label, value, defaultValue, onChange, children }: WithChildren & { label: string; value?: string; defaultValue?: string; onChange?: (v: string) => void }) {
+type TabsProps = WithChildren & { label: string; value?: string; defaultValue?: string; onChange?: (v: string) => void }
+export function Tabs({ label, value, defaultValue, onChange, children, overflow, more }: TabsProps & { overflow?: readonly string[]; more?: Node }) {
   const tabs = (Array.isArray(children) ? children.flat(Infinity) : [children]).filter((c): c is VNode => isVNode(c) && c.type === Tab).map(c => c.props as TabProps)
   const [mine, setMine] = state<string | undefined>('tabs:' + label, defaultValue)
   const current = value ?? mine ?? tabs[0]?.value
@@ -319,20 +320,23 @@ export function Tabs({ label, value, defaultValue, onChange, children }: WithChi
   const id = idFor('tabs:' + label)
   const move = (e: KeyboardEvent) => {
     if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return
-    const enabled = tabs.filter(t => !t.disabled)
+    if (overflow && (e.target as Element).getAttribute('role') !== 'tab') return
+    const enabled = tabs.filter(t => !t.disabled && (!overflow || (document.getElementById(`${id}-${t.value}`) as HTMLElement | null)?.offsetParent !== null))
     const i = enabled.findIndex(t => t.value === current)
     const next = enabled[(i + (e.key === 'ArrowRight' ? 1 : enabled.length - 1)) % enabled.length]
     if (next) { pick(next.value); queueMicrotask(() => (document.getElementById(`${id}-${next.value}`) as HTMLElement | null)?.focus()) }
   }
   const selected = tabs.find(t => t.value === current)
-  return h('div', { class: 'o-tabs' },
+  return h('div', { class: cx('o-tabs', overflow && 'd-shell-tabs') },
     h('div', { class: 'o-tablist', role: 'tablist', 'aria-label': label, onKeydown: move },
       tabs.map(t => h('button', {
-        key: t.value, type: 'button', role: 'tab', id: `${id}-${t.value}`, class: cx('o-tab', t.value === current && 'selected'), 'aria-selected': t.value === current ? 'true' : 'false',
-        tabindex: t.value === current ? '0' : '-1', disabled: !!t.disabled, onClick: () => pick(t.value)
-      }, Icon({ name: t.icon }), h('span', null, t.label)))),
+        key: t.value, type: 'button', role: 'tab', id: `${id}-${t.value}`, class: cx('o-tab', t.value === current && 'selected', overflow?.includes(t.value) && 'd-overflow-tab'), 'aria-selected': t.value === current ? 'true' : 'false',
+        tabindex: overflow || t.value === current ? '0' : '-1', disabled: !!t.disabled, onClick: () => pick(t.value)
+      }, Icon({ name: t.icon }), h('span', null, t.label))), overflow ? h('div', { class: cx('d-more-tab', overflow.includes(current ?? '') && 'selected') }, more) : null),
     selected ? h('div', { key: selected.value, class: 'o-tabpanel o-stack g-md ai-auto', role: 'tabpanel', 'aria-labelledby': `${id}-${selected.value}` }, selected.children) : null)
 }
+
+export const ShellTabs = Tabs
 
 // ---------------------------------------------------------------------------
 // Data

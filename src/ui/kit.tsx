@@ -9,7 +9,7 @@ type Press = () => unknown
 type LayoutProps = Parameters<typeof Box>[0] & { className?: string; onRowPress?: Press; onMenuDismiss?: Press }
 type ChartProps = { width: number; height: number; paths: { line: string; area?: string; tone: KitTone }[]; label: string; compact?: boolean }
 const frame = orca as unknown as { KitBox?: (props: LayoutProps) => OrcaNode; ChartSvg?: (props: ChartProps) => OrcaNode }
-const KitBox = frame.KitBox ?? (({ className: _, onRowPress: _row, onMenuDismiss: _menu, ...props }: LayoutProps) => <Box {...props}/>)
+export const KitBox = frame.KitBox ?? (({ className: _, onRowPress: _row, onMenuDismiss: _menu, ...props }: LayoutProps) => <Box {...props}/>)
 function Chart(props: ChartProps) {
   return frame.ChartSvg ? <frame.ChartSvg {...props}/> : <Text size="xs" muted>{props.label}</Text>
 }
@@ -89,7 +89,7 @@ export function ChipGroup<T extends string>({ options, value, onChange }: { opti
   return <Row gap="xs" wrap>{options.map(o => <Chip label={o.label} count={o.count} selected={o.value === value} onPress={() => onChange(o.value)}/>)}</Row>
 }
 
-export type MenuItem = { label: string; onPress: Press; checked?: boolean }
+export type MenuItem = { label: string; onPress: Press; checked?: boolean; disabled?: boolean }
 const activeMenu = atom<string | null>(null)
 export function MenuButton({ label, icon, id, items }: { label?: string; icon?: string; id?: string; items: MenuItem[] }) {
   const title = label ?? (icon === 'more' ? '⋯' : icon) ?? '⋯'
@@ -98,7 +98,7 @@ export function MenuButton({ label, icon, id, items }: { label?: string; icon?: 
   return <KitBox className="d-menu" onMenuDismiss={open ? () => set(activeMenu, null) : undefined}>
     {icon && !label ? <IconButton icon={icon as Parameters<typeof IconButton>[0]['icon']} label={title} size="sm" onPress={() => set(activeMenu, open ? null : key)}/> : <CatalogButton size="sm" variant="ghost" onPress={() => set(activeMenu, open ? null : key)}>{title}</CatalogButton>}
     {open && <KitBox className="d-menu-popup" gap="none">
-      {items.map(item => <CatalogButton variant="ghost" size="sm" icon={item.checked ? 'check' : undefined} onPress={() => { set(activeMenu, null); return item.onPress() }}>{item.label}</CatalogButton>)}
+      {items.map(item => <CatalogButton variant="ghost" size="sm" icon={item.checked ? 'check' : undefined} disabled={item.disabled} onPress={() => { set(activeMenu, null); return item.onPress() }}>{item.label}</CatalogButton>)}
     </KitBox>}
   </KitBox>
 }
