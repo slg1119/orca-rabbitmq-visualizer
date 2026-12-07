@@ -3,9 +3,9 @@ import { DEFAULT_CONFIG, emptySnapshot, errorSnapshot, type Snapshot } from './m
 
 import type { ListResult, ListKind, QueueDetail, ExchangeDetail } from './console-model'
 import { QueueDetails, ExchangeDetails } from './ui/details'
-import { readOnly, disarm, disposeActions, applyCheckSeed, QueueActions, PublishForm, AddQueue, CloseConnection } from './ui/actions'
+import { readOnly, clearQueueShapes, disarm, disposeActions, applyCheckSeed, QueueActions, PublishForm, AddQueue, CloseConnection } from './ui/actions'
 import { Overview } from './ui/overview'
-import { appendQueueHistory, emptyQueueHistory } from './ui/overview-model'
+import { appendQueueHistory, emptyQueueHistory, queueThreshold } from './ui/overview-model'
 import { setupWatchlist, setWatchlistProfile } from './ui/watchlist'
 import { ProfilesSection, setupProfiles } from './ui/profiles'
 import { passwordKey } from './profiles'
@@ -35,6 +35,7 @@ let previousVisible = false
 const listKinds = ['connections','channels','exchanges']
 const snapshot = atom<Snapshot>('snapshot', emptySnapshot(DEFAULT_CONFIG.url))
 const queueHistory = atom(emptyQueueHistory())
+const findUsages = atom(false)
 const password = atom('')
 const url = atom(DEFAULT_CONFIG.url)
 const username = atom(DEFAULT_CONFIG.username)
@@ -134,12 +135,14 @@ function showSnapshot(value: Snapshot) {
   const p = value.profile
   const key = p ? JSON.stringify([p.id, p.readOnly, p.url, p.username]) : ''
   if (!p || key === shownProfile) return
+  if (shownProfile) clearQueueShapes()
   shownProfile = key
   setWatchlistProfile(p.id)
   void connection().catch(e => set(issue, String(e)))
 }
 /** After switching profile: views of the old broker's objects no longer apply. */
 function profileChanged() {
+  clearQueueShapes()
   navigate(()=>{set(listData,null);set(selectedQueue,null);set(selectedExchange,null);set(selectedConnection,null);set(queueData,null);set(exchangeData,null)})
 }
 async function changePassword(clear: boolean) {
@@ -171,6 +174,10 @@ export function setup(ctx: PanelContext) {
   shownProfile = ''
   void connection().catch(e => set(issue, String(e)))
   // A live worker can briefly be restarting during panel setup; retry on the next tick.
+  set(findUsages,false)
+  void Promise.resolve().then(()=>plugin.request('ide.capabilities')).then(r=>{
+    if (!ctx.signal.aborted) set(findUsages, Array.isArray(r?.capabilities) && r.capabilities.includes('findUsages'))
+  }).catch(()=>{})
   void refresh(true)
   const timer = setInterval(() => {
     const visible = read(ctx.visible)
@@ -198,6 +205,8 @@ export default function Panel() {
     const x = list.rows.find(r=>JSON.stringify([r.vhost,r.name])===key)
     if (x) navigate(()=>{set(selectedExchange,{vhost:x.vhost,name:x.name});set(exchangeData,null)})
   }
+  const detail = read(queueData)
+  const detailRow = detail && s.queues.find(q=>q.vhost===detail.vhost && q.name===detail.name)
   const ro = read(readOnly)
   const pickable = kind==='exchanges' || kind==='connections' && !ro
   const connectionRows = list?.kind === 'connections' ? list.rows : []
@@ -229,7 +238,7 @@ export default function Panel() {
     {kind === 'overview' ? <Overview snapshot={s} queueHistory={read(queueHistory).queues} onOpen={(vhost,name)=>openTarget({kind:'queue',vhost,name})}/> : null}
     </Tab>
     <Tab value="flow" label="Flow">{kind==='flow'?<FlowView/>:null}</Tab>
-    <Tab value="queues" label="Queues">{kind==='queues' ? read(selectedQueue) ? <Stack gap="md"><Button variant="ghost" onPress={()=>navigate(()=>set(selectedQueue,null))}>← Queues</Button>{read(queueData)?<Stack gap="md"><QueueDetails detail={read(queueData)!}/>{ro?null:<QueueActions vhost={read(queueData)!.vhost} queue={read(queueData)!.name} messages={read(queueData)!.messages} onChanged={reload} onDeleted={()=>navigate(()=>{set(selectedQueue,null);set(queueData,null)})}/>}</Stack>:read(issue)?null:<Skeleton shape="block" label="Loading queue"/>}</Stack>:<Stack gap="md">
+    <Tab value="queues" label="Queues">{kind==='queues' ? read(selectedQueue) ? <Stack gap="md"><Button variant="ghost" onPress={()=>navigate(()=>set(selectedQueue,null))}>← Queues</Button>{detail?<Stack gap="md"><QueueDetails findUsages={read(findUsages)} detail={detail} samples={read(queueHistory).queues[`${detail.vhost}|${detail.name}`]} threshold={detailRow ? queueThreshold(s,detailRow) : null}>{ro?null:<QueueActions vhost={detail.vhost} queue={detail.name} messages={detail.messages} onChanged={reload} onDeleted={()=>navigate(()=>{set(selectedQueue,null);set(queueData,null)})}/>}</QueueDetails></Stack>:read(issue)?null:<Skeleton shape="block" label="Loading queue"/>}</Stack>:<Stack gap="md">
       <QueuesList snapshot={s} history={read(queueHistory).queues} onOpen={(vhost,name)=>openTarget({kind:'queue',vhost,name})}/>
       {ro?null:<AddQueue onDone={reload}/>}
     </Stack>:null}</Tab>

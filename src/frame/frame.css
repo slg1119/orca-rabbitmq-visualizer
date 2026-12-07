@@ -428,3 +428,10 @@ html, body { margin: 0; background: var(--bg); color: var(--fg); font: 12.5px/1.
 .d-queues .d-list-title { flex-wrap: wrap; }
 .d-queues .d-list-title > .o-btn { font-size: 13px; overflow-wrap: anywhere; white-space: normal; text-align: left; }
 .d-queues .d-menu-popup { max-height: 360px; overflow-y: auto; }
+
+/* Queue detail */
+.d-detail-summary { padding-bottom: 12px !important; border-bottom: 1px solid var(--d-divider); }
+.d-detail-depth > .o-text:first-child { font-size: 30px; line-height: 1.15; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+.d-queue-detail .d-stat { min-width: 0; }
+.d-detail-title .o-h { font-size: 17px; line-height: 1.25; letter-spacing: -.01em; }
+.d-queue-actions > .d-button:nth-child(3) { margin-inline-start: auto; }

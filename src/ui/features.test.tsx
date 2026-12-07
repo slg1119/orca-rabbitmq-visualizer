@@ -46,6 +46,7 @@ test('templates save and load the publish form; recent publishes load and resend
   const view = await mount(panel, { host: host({ 'rmq.publish': (input: PublishRequest) => { sent.push(input); return { sent: 1, routed: 1, unrouted: 0 } } }) })
   try {
     await openJobs(view)
+    await view.press({text:'Publish'})
     await view.toggle({ label: 'Delivery mode: persistent' })
     await view.type({ label: 'Headers' }, 'tenant=acme')
     await view.type({ label: 'Properties' }, 'content_type=application/json')
@@ -94,6 +95,7 @@ test('the filter narrows message cards and export saves the matches after a pres
   }, { 'files.saveAs': { status: 'saved' } }) })
   try {
     await openJobs(view)
+    await view.press({text:'Peek'})
     await view.press({ type: 'Button', text: 'Get message(s)' })
     assert.equal(view.findAll({ type: 'Card' }).length, 3)
     await view.type({ label: 'Filter messages' }, 'BETA')

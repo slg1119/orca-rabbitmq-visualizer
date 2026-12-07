@@ -24,7 +24,7 @@ test('Topology tab draws the routing tree and Enter on a queue opens its detail'
     await view.expand({ label: 'Routing tree' }, key('r', '/', 'events', 'job.*'))
     await view.activateItem({ label: 'Routing tree' }, key('d', '/', 'events', 'job.*', 'queue', 'jobs', 0))
     assert.equal(view.valueOf({ label: 'RabbitMQ views' }), 'queues')
-    assert.equal(view.rowsOf({ label: 'Consumers' }).length, 1, 'queue detail shows')
+    assert.ok(view.find({text:/Prefetch/}), 'queue detail shows')
     assert.deepEqual(view.persisted.plugin.selectedQueue, { vhost: '/', name: 'jobs' })
     assert.deepEqual(view.errors, [])
     assert.deepEqual(view.refusals, [])

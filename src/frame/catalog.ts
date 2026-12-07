@@ -74,7 +74,7 @@ export function Row({ gap = 'sm', align = 'center', justify, wrap, children }: W
 const SPACE: Record<Gap, string> = { none: '0', xs: '4px', sm: '8px', md: '12px', lg: '16px' }
 const len = (v: number | string | undefined) => v === undefined ? undefined : typeof v === 'number' ? `${v}px` : v
 type BoxProps = WithChildren & {
-  className?: string; onRowPress?: Press; onMenuDismiss?: Press
+  className?: string; tooltip?: string; onRowPress?: Press; onMenuDismiss?: Press
   direction?: 'row' | 'column'; gap?: Gap; padding?: Gap; paddingX?: Gap; paddingY?: Gap; margin?: Gap; align?: string; justify?: string; wrap?: boolean
   grow?: boolean; shrink?: boolean; width?: number | string; height?: number | string; minWidth?: number | string; minHeight?: number | string
   maxWidth?: number | string; maxHeight?: number | string; columns?: number; scroll?: 'x' | 'y' | 'both'; border?: boolean | Tone
@@ -95,7 +95,7 @@ export function Box(p: BoxProps) {
   return h('div', {
     class: cx('o-box', p.className, p.columns ? 'grid' : p.direction === 'row' ? 'dir-row' : 'dir-col', p.align && `ai-${p.align}`, p.justify && `jc-${p.justify}`, p.wrap && 'wrap',
       p.border && (p.border === true ? 'bordered' : `bordered b-${p.border}`), p.radius && `r-${p.radius}`, p.background && p.background !== 'none' && `bg-${p.background}`),
-    style,
+    style, title: p.tooltip,
     onClick: p.onRowPress ? (e: MouseEvent) => {
       if (!(e.target as Element).closest('button, a, input, select, textarea, summary')) void p.onRowPress?.()
     } : undefined,
