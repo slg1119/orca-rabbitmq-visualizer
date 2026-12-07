@@ -36,8 +36,12 @@ export type TapView = {
   beat: number
   error?: string
   note?: string
+  /** The binding copy cannot see this target; the firehose (vhost tracing) can. */
+  firehoseOffer?: boolean
+  /** This tap runs through the firehose. */
+  firehose?: boolean
 }
-type Form = { routingKey: string; filter: string; selected: number | null }
+type Form = { routingKey: string; filter: string; selected: number | null; confirmFirehose?: boolean }
 
 const blank: TapView = { phase: 'idle', paused: false, messages: [], held: [], received: 0, dropped: 0, failures: 0, beat: 0 }
 const blankForm: Form = { routingKey: '', filter: '', selected: null }
@@ -76,20 +80,23 @@ const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e)) |
 /** Poll answers come oldest first; the feed is newest first, at most `limit`. */
 const newestFirst = (incoming: TapMessage[], current: TapMessage[], limit: number) => [...[...incoming].reverse(), ...current].slice(0, limit)
 
-async function start(t: Target) {
+async function start(t: Target, firehose = false) {
   const v = read(views)[t.key] ?? blank
   if (v.phase === 'starting' || running(v)) return
   patch(t.key, { ...blank, phase: 'starting' })
+  editForm(t.key, { confirmFirehose: false })
   const routingKey = formOf(t.key).routingKey.trim()
+  const mode = firehose ? { mode: 'firehose' as const, confirmFirehose: true } : {}
   try {
     const r: TapStartResult = await plugin.request('rmq.tap.start', t.kind === 'queue'
-      ? { vhost: t.vhost, queue: t.name }
-      : { vhost: t.vhost, exchange: t.name, ...(routingKey ? { routingKey } : {}) })
+      ? { vhost: t.vhost, queue: t.name, ...mode }
+      : { vhost: t.vhost, exchange: t.name, ...(routingKey ? { routingKey } : {}), ...mode })
     seen.set(t.key, Date.now())
-    patch(t.key, { phase: 'live', tapId: r.tapId, queue: r.queue, bindings: r.bindings })
+    patch(t.key, { phase: 'live', tapId: r.tapId, queue: r.queue, bindings: r.bindings, firehose })
     ensureTimer()
   } catch (e) {
-    patch(t.key, { phase: 'idle', error: errorText(e) })
+    const error = errorText(e)
+    patch(t.key, { phase: 'idle', error, firehoseOffer: !firehose && /firehose mode/i.test(error) })
   }
 }
 
@@ -182,7 +189,8 @@ function placeholderFor(type: string | undefined) {
   }
 }
 
-export const TAP_EXPLAIN = 'Copies messages through a temporary queue orca.tap.* — consumers are not affected. Not available for messages sent straight to a queue via the default exchange.'
+export const TAP_EXPLAIN = 'Copies messages through a temporary queue orca.tap.* — consumers are not affected. Messages sent straight to a queue via the default exchange need the firehose.'
+export const FIREHOSE_EXPLAIN = 'The firehose turns on message tracing for the whole vhost while this tap runs: every message published in the vhost is also copied to amq.rabbitmq.trace, which slows publishing. Use it on development brokers. Tracing goes back to its previous setting when you stop.'
 
 /** The Live tap section of a queue (`kind` queue) or exchange detail. */
 export function LiveTap({ kind, vhost, name, exchangeType }: { kind: Kind; vhost: string; name: string; exchangeType?: string }) {
@@ -193,7 +201,7 @@ export function LiveTap({ kind, vhost, name, exchangeType }: { kind: Kind; vhost
   const open = isOpen(key)
   const t: Target = { key, kind, vhost, name }
   const reason = read(readOnly) ? 'Read-only mode is on: a live tap declares a temporary queue, so it is disabled.'
-    : kind === 'exchange' && (!name || name === 'amq.default') ? 'The default exchange cannot be tapped: it routes straight to queues.'
+    : kind === 'exchange' && (!name || name === 'amq.default') ? 'The default exchange routes straight to queues, so a binding copy cannot see it; use the firehose below.'
     : kind === 'queue' && name.startsWith('orca.tap.') ? 'This queue is a live tap itself.'
     : null
   const isLive = running(v)
@@ -217,6 +225,17 @@ export function LiveTap({ kind, vhost, name, exchangeType }: { kind: Kind; vhost
     } catch (e) { patch(key, { error: errorText(e) }) }
   }
   const showFeed = v.messages.length > 0 || isLive
+  const defaultExchange = kind === 'exchange' && (!name || name === 'amq.default')
+  const offerFirehose = !read(readOnly) && !isLive && !busy && !(kind === 'queue' && name.startsWith('orca.tap.')) && (v.firehoseOffer || defaultExchange)
+  const firehoseOffer = offerFirehose ? <KitBox className="d-tap-firehose" gap="xs">
+    <Text weight="medium" size="sm">Firehose</Text>
+    <Text muted size="xs">{FIREHOSE_EXPLAIN}</Text>
+    <Row wrap gap="sm">
+      {f.confirmFirehose
+        ? <><Button variant="danger" onPress={() => start(t, true)}>{`Turn on tracing for ${vhost} and start`}</Button><Button variant="secondary" onPress={() => editForm(key, { confirmFirehose: false })}>Cancel</Button></>
+        : <Button variant="secondary" onPress={() => editForm(key, { confirmFirehose: true })}>Start with firehose…</Button>}
+    </Row>
+  </KitBox> : null
   return <Collapsible title="Live tap" description="Watch messages as they arrive" open={open} onChange={onOpen}>
     <Stack gap="sm">
       <KitBox className="d-tap-target" direction="row" align="center" wrap gap="sm">
@@ -242,7 +261,8 @@ export function LiveTap({ kind, vhost, name, exchangeType }: { kind: Kind; vhost
           <Button variant="secondary" icon="download" disabled={!shown.length} onPress={doExport}>Export JSON</Button>
         </Row>
       </Row>
-      {isLive && v.queue ? <Text muted size="xs">{`Copying ${v.bindings} binding${v.bindings === 1 ? '' : 's'} into ${v.queue}.`}</Text> : null}
+      {isLive && v.queue ? <Text muted size="xs">{v.firehose ? `Firehose: tracing is on for vhost ${vhost} until you stop; copies go into ${v.queue}.` : `Copying ${v.bindings} binding${v.bindings === 1 ? '' : 's'} into ${v.queue}.`}</Text> : null}
+      {firehoseOffer}
       {v.error ? <Text tone="danger" size="xs">{v.error}</Text> : null}
       {v.note ? <Text muted size="xs">{v.note}</Text> : null}
       {showFeed ? <Input label="Filter feed" type="search" placeholder="text, or /regex/i" value={f.filter} invalid={!!matcher.error} onChange={value => editForm(key, { filter: value })}/> : null}

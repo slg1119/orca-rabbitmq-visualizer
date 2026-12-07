@@ -498,6 +498,7 @@ html.light { --d-topo-topic: #7046bd; --d-topo-direct: #2766b2; }
 
 /* Live tap feed */
 .d-tap-target { background: var(--d-surface-control); border-radius: var(--d-radius-md); padding: 6px 8px !important; }
+.d-tap-firehose { border: 1px solid color-mix(in srgb, var(--d-warning) 45%, transparent); background: color-mix(in srgb, var(--d-warning-tint); border-radius: var(--d-radius-md); padding: 8px 10px !important; }
 .d-tap-feed { max-height: 360px; overflow: auto; }
 .d-tap-message + .d-tap-message { border-top: 1px solid var(--d-divider); }
 .d-tap-message.selected { background: var(--d-surface-control); }
