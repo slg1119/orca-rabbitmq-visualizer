@@ -107,7 +107,7 @@ export function PublishForm({ vhost, exchange, queue, onDone }: PublishProps) {
     }
     return sendFields(f, again.request)
   }
-  return <Collapsible title="Publish message" defaultOpen>
+  return <Collapsible title="Publish message" description={queue === undefined ? "Routing key, headers, payload" : undefined} defaultOpen={queue !== undefined}>
     <Stack gap="sm">
       <Templates target={storeKey} fields={fields} onLoad={load}/>
       <Separator/>
