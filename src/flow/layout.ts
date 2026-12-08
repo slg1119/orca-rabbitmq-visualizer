@@ -140,25 +140,30 @@ export function orderColumns(nodes: readonly FlowNode[], edges: readonly FlowEdg
   return out
 }
 
-/** Wrap names at punctuation when possible and reserve up to three lines; the hover tooltip
- * always exposes the complete value, including names exceeding the card's bounded height. */
+/** Break only after a dot, hyphen or underscore. An oversized token is abbreviated
+ * rather than splitting a word across lines; the tooltip still exposes the full name. */
 export function wrapLabel(label: string, width: number, measure: (s: string) => number): string[] {
+  const ellipsis = (word: string) => {
+    let end = word.length
+    while (end > 0 && measure(word.slice(0, end) + '…') > width) end--
+    return word.slice(0, end) + '…'
+  }
   const lines: string[] = []
   let rest = label
   while (rest && lines.length < 3) {
-    let count = rest.length
-    while (count > 1 && measure(rest.slice(0, count)) > width) count--
-    if (count < rest.length && lines.length < 2) {
-      const breakAt = Math.max(rest.lastIndexOf('-', count - 1), rest.lastIndexOf('.', count - 1), rest.lastIndexOf(' ', count - 1))
-      if (breakAt >= Math.floor(count / 2)) count = breakAt + 1
+    if (measure(rest) <= width) { lines.push(rest); break }
+    if (lines.length === 2) { lines.push(ellipsis(rest)); break }
+    const breaks = [...rest.matchAll(/[._-]/g)].map(m => m.index! + 1)
+    const end = breaks.filter(index => measure(rest.slice(0, index)) <= width).at(-1)
+    if (end !== undefined) {
+      lines.push(rest.slice(0, end))
+      rest = rest.slice(end)
+    } else {
+      // Consume the entire oversized token, not merely the characters that fit.
+      const next = breaks[0] ?? rest.length
+      lines.push(ellipsis(rest.slice(0, next)))
+      rest = rest.slice(next)
     }
-    if (lines.length === 2 && count < rest.length) {
-      while (count > 0 && measure(rest.slice(0, count) + '…') > width) count--
-      lines.push(rest.slice(0, count) + '…')
-      break
-    }
-    lines.push(rest.slice(0,count))
-    rest = rest.slice(count)
   }
   return lines
 }
@@ -187,28 +192,33 @@ export function computeLayout(nodes: readonly FlowNode[], edges: readonly FlowEd
     place(id, y, h, n.groupId ? 14 : 0)
     y += h + (n.group && n.group.members.some(m => m.shown) ? 4 : n.groupId && byId.get(order.queue[index + 1])?.groupId === n.groupId ? 4 : 8)
   }
-  // Align exchanges/consumers with their connected queue, then producers with exchanges.
-  // Primary routing cards take precedence over DLX-only cards when sharing an anchor.
+  // Queue rows are the fixed anchors. Follow the direction of the flow: an
+  // exchange's first outgoing queue (including a DLX's dead-letter target),
+  // a consumer's first incoming queue and a producer's first outgoing exchange.
+  // Never average across unrelated rows or anchor a DLX to its source queue.
   for (const kind of ['exchange', 'consumer', 'producer'] as const) {
     const desired = order[kind].map(id => {
       const linked = edges.flatMap(e => {
-        const other = e.from === id ? e.to : e.to === id ? e.from : ''
+        const other = kind === 'consumer' ? (e.to === id ? e.from : '') : (e.from === id ? e.to : '')
         const b = boxes.get(other)
-        return b && (kind === 'producer' ? b.kind === 'exchange' : b.kind === 'queue') ? [{ y: b.y + b.h / 2, rate: Math.max(e.rate, .01) }] : []
+        return b && (kind === 'producer' ? b.kind === 'exchange' : b.kind === 'queue') ? [{ centre: b.y + b.h / 2, deadletter: e.kind === 'deadletter' }] : []
       })
-      const primary = edges.some(e => e.kind !== 'deadletter' && (e.from === id || e.to === id))
-      const centre = linked.length ? kind === 'producer' ? Math.min(...linked.map(l => l.y)) : linked.reduce((sum, l) => sum + l.y * l.rate, 0) / linked.reduce((sum, l) => sum + l.rate, 0) : Infinity
+      const centre = linked.length ? Math.min(...linked.map(l => l.centre)) : Infinity
+      const primary = linked.some(l => l.centre === centre && !l.deadletter)
       return { id, centre, primary }
-    }).sort((a, b) => Math.abs(a.centre - b.centre) < 1 ? Number(b.primary) - Number(a.primary) : a.centre - b.centre)
-    let bottom = HEADER - 6
+    }).sort((a, b) => a.centre === b.centre ? Number(b.primary) - Number(a.primary) : a.centre - b.centre)
+    const c = columns.find(c => c.kind === kind)!
+    // Keep the top of an anchored card clear of the header, but let taller
+    // wrapped cards straddle their row's centre. Only push down on collision.
+    let bottom = 12
     for (const item of desired) {
-      const c = columns.find(c => c.kind === kind)!
       const label = byId.get(item.id)!.label
       const h = 32 + 12 * Math.max(0, wrapLabel(label, c.w - 12, measure).length - 1)
       const top = Math.max(bottom + 6, Number.isFinite(item.centre) ? item.centre - h / 2 : HEADER)
       place(item.id, top, h)
       bottom = top + h
     }
+    order[kind] = desired.map(item => item.id)
   }
   const geoms: EdgeGeom[] = []
   for (const e of edges) {
