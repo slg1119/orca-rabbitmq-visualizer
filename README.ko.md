@@ -124,7 +124,7 @@ RabbitMQ Visualizer는 브로커를 지금 일하는 곳으로 가져옵니다. 
 - **아이콘**: 모든 화면이 패널 하나에 들어 있어서 Orca 오른쪽 사이드바 액티비티 바에 버튼도 하나(직접 만든 토끼 아이콘)만 생깁니다. 상태 표시줄 항목은 사용자 지정 아이콘을 지원하지 않아서 Orca 기본 아이콘 세트(`layers`)를 씁니다.
 
 <details>
-<summary><b>관리 기능</b>: publish, get, 검색, 템플릿, purge, 삭제, 큐 추가, 연결 닫기, redrive</summary>
+<summary><b>관리 기능</b>: publish, get, 검색, 템플릿, purge, 삭제, 큐 추가, exchange·binding, 연결 닫기, redrive</summary>
 
 <br>RabbitMQ Management 웹 콘솔처럼 패널에서 직접 큐를 조작할 수 있습니다.
 
@@ -133,14 +133,17 @@ RabbitMQ Visualizer는 브로커를 지금 일하는 곳으로 가져옵니다. 
 - **Get messages → 검색·내보내기**: 결과 위의 "Filter messages"에 일반 텍스트(대소문자 무시) 또는 `/regex/i`를 넣으면 payload·헤더·properties·routing key(base64 payload는 디코드한 텍스트도)로 카드를 걸러 "N of M match"를 보여줍니다. 잘못된 정규식은 오류만 표시하고 거르지 않습니다. "Fetch for search (up to 500)"(requeue 모드 전용)는 최대 500개를 한 번에 가져옵니다. requeue는 redelivered 플래그를 세우고 순서를 바꿀 수 있으며, 응답 1 MiB 한도 때문에 긴 payload는 잘립니다. 카드는 최대 100개만 그리고, "Export JSON"은 걸러진 메시지 전체를 `files.saveAs`(`<queue>-messages.json`)로 저장합니다.
 - **Publish 폼 → Templates / Recent**: 현재 폼(헤더, properties, payload, 인코딩, persistent, exchange는 routing key까지)을 이름 붙여 저장하고(대상별 `queue:<vhost>/<name>` · `exchange:<vhost>/<name>`, 또는 "Global"), Templates에서 고르면 폼이 채워집니다. 성공한 publish는 대상별 최근 20개가 저장되며(payload는 8 KiB까지) "Load"로 폼에 불러오거나 "Resend"로 다시 보냅니다(8 KiB에서 잘린 항목은 Resend 불가). 둘 다 `persist: 'plugin'` atom이라 패널을 다시 열어도 남습니다.
 - **큐 상세 → Danger zone**: Purge messages, Delete queue(if-empty / if-unused). 두 단계 확인: 첫 클릭은 "Confirm …" 버튼만 띄우고, 10초가 지나거나 다른 화면으로 이동하면 해제됩니다. 삭제 후에는 목록으로 돌아갑니다.
-- **Exchange 상세**: 라우팅 키 입력이 있는 같은 Publish 폼.
+- **Exchange 상세**: 라우팅 키 입력이 있는 같은 Publish 폼. **···** 메뉴에 **Delete exchange**가 있습니다(두 단계 확인, "Only if unused" 기본 켜짐). 기본 exchange와 `amq.*` exchange는 지울 수 없습니다.
+- **Exchanges 탭 → Add exchange**: vhost, 이름, 타입(direct, fanout, topic, headers), durable, auto delete, internal. `amq.`으로 시작하는 이름은 거부합니다.
+- **Bindings** (큐 상세와 exchange 상세): **Add binding**은 반대쪽 이름, 라우팅 키, arguments(`key=value`)를 받습니다. **Unbind**는 binding 행에 마우스를 올리면 나타나고, 한 번 더 눌러 확인해야 합니다.
+- **큐 상세 → Rates**: 패널이 모은 샘플의 publish·deliver 속도 차트와 현재값·최댓값.
 - **Queues 탭 → Add queue**: vhost, 이름, durable, auto-delete, arguments(`key=value`).
 - **Connections 탭**: 행을 선택하면 두 단계 "Close connection" 버튼이 나타납니다.
 - **큐 상세 → Redrive messages** (DLQ 재처리): 이 큐(보통 DLQ)의 메시지를 원래 큐로 옮깁니다. 펼치면 같은 vhost에서 `arguments['x-dead-letter-routing-key']`가 이 큐 이름인 큐를, 없으면 이름에서 DLQ 접미사(`.dlq`, `-dlq`, `.dead`, `.dlx` …)를 뗀 큐를 대상으로 자동 선택합니다(Select로 변경 가능). 개수는 `all`(빌 때까지, 한 번에 최대 10,000) 또는 1–10,000, "Remove x-death headers"(기본 켜짐)는 `x-death`, `x-first-death-*`, `x-last-death-*` 헤더를 지웁니다. 두 단계 확인("Confirm move N messages to &lt;대상&gt;") 후 실행됩니다.
   - shovel 플러그인(`GET /api/shovels`가 200)이 켜져 있고 x-death 제거를 끈 경우: 임시 dynamic shovel(`src-delete-after` = 개수 또는 `queue-length`, `ack-mode: on-confirm`)로 브로커가 직접 옮기고, 끝나면 파라미터를 지웁니다. 이동 개수는 큐 통계(약간 지연될 수 있음)로 계산합니다. shovel은 헤더를 바꿀 수 없으므로 x-death 제거가 켜져 있으면 아래 방식을 씁니다.
   - 그 외: 50개씩 `get`(ack, payload 자르지 않음) → 기본 exchange로 대상 큐에 다시 publish(properties·헤더·payload 인코딩 유지). publish가 실패하거나 라우팅되지 않으면 가져온 나머지 메시지를 원래 큐로 되돌리고 멈춘 뒤 개수를 보고합니다(되돌린 메시지는 큐 끝에 붙습니다).
 
-설정의 **Read-only mode**(`readOnly`)를 켜면 위의 모든 변경 컨트롤이 숨겨지고, 워커도 `rmq.publish`, `rmq.peek`, `rmq.purge`, `rmq.deleteQueue`, `rmq.declareQueue`, `rmq.closeConnection`, `rmq.redrive`, `rmq.searchFetch` 요청을 `not_permitted`로 거부합니다. API 오류는 400/404 → `invalid_params`, 401/403 → `not_permitted`, 그 외 → `action_failed`로 매핑되며 패널에서 해당 컨트롤 옆에 표시됩니다.
+설정의 **Read-only mode**(`readOnly`)를 켜면 위의 모든 변경 컨트롤이 숨겨지고, 워커도 `rmq.publish`, `rmq.peek`, `rmq.purge`, `rmq.deleteQueue`, `rmq.declareQueue`, `rmq.declareExchange`, `rmq.deleteExchange`, `rmq.bind`, `rmq.unbind`, `rmq.closeConnection`, `rmq.redrive`, `rmq.searchFetch` 요청을 `not_permitted`로 거부합니다. API 오류는 400/404 → `invalid_params`, 401/403 → `not_permitted`, 그 외 → `action_failed`로 매핑되며 패널에서 해당 컨트롤 옆에 표시됩니다.
 </details>
 
 <details>

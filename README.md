@@ -124,7 +124,7 @@ Your coding agents get the same view through a local MCP server, with writes off
 - **Icons**: everything lives in one panel, so the plugin adds a single button to Orca's right-sidebar activity bar, a custom rabbit glyph. The status bar item uses an icon from Orca's built-in icon set (`layers`), because status bar items don't support custom icons.
 
 <details>
-<summary><b>Management actions</b>: publish, get, search, templates, purge, delete, add queue, close connection, redrive</summary>
+<summary><b>Management actions</b>: publish, get, search, templates, purge, delete, add queue, exchanges and bindings, close connection, redrive</summary>
 
 <br>The panel manages queues like the RabbitMQ Management web console.
 
@@ -133,14 +133,17 @@ Your coding agents get the same view through a local MCP server, with writes off
 - **Get messages → search and export**: "Filter messages" takes plain text (case-insensitive) or `/regex/i` and matches payloads, headers, properties and routing keys (and the decoded text of base64 payloads), showing "N of M match". An invalid regex only shows an error and filters nothing. "Fetch for search (up to 500)" (requeue mode only) fetches up to 500 at once; requeue sets the redelivered flag and may reorder the queue, and long payloads are cut to fit the 1 MiB answer limit. At most 100 cards are drawn; **Export JSON** saves every matching message with `files.saveAs` (`<queue>-messages.json`).
 - **Publish form → Templates and Recent**: save the current form (headers, properties, payload, encoding, persistent, and for exchanges the routing key) under a name, per target (`queue:<vhost>/<name>`, `exchange:<vhost>/<name>`) or **Global**; picking a template fills the form. The last 20 successful publishes per target are kept (payloads up to 8 KiB): **Load** puts one back in the form, **Resend** sends it again (entries cut at 8 KiB cannot be resent). Both are `persist: 'plugin'` atoms, so they survive reopening the panel.
 - **Queue detail → Danger zone**: Purge messages, Delete queue (if-empty / if-unused). Two-step confirm: the first press only shows a "Confirm …" button, which disarms after 10 seconds or when you navigate away. After a delete the panel returns to the list.
-- **Exchange detail**: the same Publish form, with a routing key field.
+- **Exchange detail**: the same Publish form, with a routing key field. The **···** menu has **Delete exchange** (two-step confirm, "Only if unused" on by default); the default exchange and `amq.*` exchanges cannot be deleted.
+- **Exchanges tab → Add exchange**: vhost, name, type (direct, fanout, topic, headers), durable, auto delete and internal. Names starting with `amq.` are refused.
+- **Bindings** (queue detail and exchange detail): **Add binding** takes the other end, a routing key and arguments (`key=value`); **Unbind** appears on a binding row on hover and needs a second, confirming press.
+- **Queue detail → Rates**: a chart of the publish and deliver rates over the samples the panel has collected, with the current and peak values.
 - **Queues tab → Add queue**: vhost, name, durable, auto-delete and arguments (`key=value`).
 - **Connections tab**: select a row to get a two-step **Close connection** button.
 - **Queue detail → Redrive messages** (DLQ reprocessing): moves messages from this queue (usually a DLQ) back to its source. When expanded it picks the queue in the same vhost whose `arguments['x-dead-letter-routing-key']` names this queue, else the name without the DLQ suffix (`.dlq`, `-dlq`, `.dead`, `.dlx` …); the select lets you change it. Count is `all` (until empty, at most 10,000 per run) or 1–10,000. **Remove x-death headers** (on by default) strips `x-death`, `x-first-death-*` and `x-last-death-*`. Runs after a two-step confirm ("Confirm move N messages to &lt;target&gt;").
   - With the shovel plugin enabled (`GET /api/shovels` answers 200) and x-death removal off, a temporary dynamic shovel (`src-delete-after` = the count or `queue-length`, `ack-mode: on-confirm`) moves the messages inside the broker, and its parameter is removed afterwards. The moved count comes from queue statistics, which may lag slightly. A shovel cannot change headers, so with x-death removal on the method below is used.
   - Otherwise: `get` in batches of 50 (ack, payload not truncated), then republish to the target through the default exchange, keeping properties, headers and payload encoding. If a publish fails or is unroutable, the rest of the fetched messages go back to the source queue (at its tail), and the run stops and reports the counts.
 
-**Read-only mode** (`readOnly`) hides every control above, and the worker also refuses `rmq.publish`, `rmq.peek`, `rmq.purge`, `rmq.deleteQueue`, `rmq.declareQueue`, `rmq.closeConnection`, `rmq.redrive` and `rmq.searchFetch` with `not_permitted`. API errors map to `invalid_params` (400/404), `not_permitted` (401/403) and `action_failed` (anything else), shown next to the control.
+**Read-only mode** (`readOnly`) hides every control above, and the worker also refuses `rmq.publish`, `rmq.peek`, `rmq.purge`, `rmq.deleteQueue`, `rmq.declareQueue`, `rmq.declareExchange`, `rmq.deleteExchange`, `rmq.bind`, `rmq.unbind`, `rmq.closeConnection`, `rmq.redrive` and `rmq.searchFetch` with `not_permitted`. API errors map to `invalid_params` (400/404), `not_permitted` (401/403) and `action_failed` (anything else), shown next to the control.
 </details>
 
 <details>
