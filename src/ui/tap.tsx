@@ -8,7 +8,7 @@ import { atom, read, update, plugin, files, Stack, Row, Text, Input, Collapsible
 import type { TapMessage, TapStartResult } from '../protocol-tap'
 import { prettyPayload, type PeekMessage } from '../actions'
 import { messageMatcher, exportMessages, safeFileName } from '../message-tools'
-import { Badge, Button, KitBox, ListRow } from './kit'
+import { Badge, Button, KitBox, ListRow, MenuButton } from './kit'
 import { readOnly } from './actions'
 
 export const FEED_LIMIT = 200
@@ -241,30 +241,29 @@ export function LiveTap({ kind, vhost, name, exchangeType }: { kind: Kind; vhost
     : { paused: true })}>{v.paused ? 'Resume' : 'Pause'}</Button>
   const clear = <Button variant="secondary" disabled={!v.messages.length && !v.held.length} onPress={() => { patch(key, { messages: [], held: [], received: 0, dropped: 0, note: undefined }); editForm(key, { selected: null }) }}>Clear</Button>
   const inline = kind === 'exchange' && isLive
-  return <KitBox className="d-tap-section"><Collapsible title="Live tap" description="Watch messages as they arrive" open={open} onChange={onOpen}>
-    <Stack gap="sm">
+  const content = <Stack gap="sm">
       <KitBox className="d-tap-target" direction="row" align="center" wrap gap="sm">
         {isLive && kind === 'exchange' && <KitBox className="d-tap-live" direction="row"><Text tone={v.paused ? 'warning' : 'success'} size="xs">{v.paused ? 'Paused' : 'Live'}</Text></KitBox>}<Text weight="medium" truncate>{name || '(default)'}</Text>
         <KitBox className={`d-topo-type d-topo-type-${exchangeType ?? kind}`}><Badge>{kind === 'exchange' ? exchangeType ?? kind : kind}</Badge></KitBox>
         {vhost !== '/' && <Text muted size="xs">{vhost}</Text>}
         {isLive && kind === 'exchange' && f.routingKey && <KitBox className="d-tap-key"><Text muted size="xs">{f.routingKey}</Text></KitBox>}
         <KitBox grow/>
-        {inline && <Row gap="sm">{pause}{clear}</Row>}
+        {inline && <Row align="center" gap="sm">{pause}{clear}<MenuButton id={key + ":actions"} icon="more" accessibleLabel="Tap actions" items={[{label:"Stop", onPress:()=>stop(key), disabled:busy},{label:"Export JSON",onPress:doExport,disabled:!shown.length}]}/></Row>}
         {(!isLive || kind === 'queue' || v.dropped > 0 || v.paused) && <Badge tone={isLive ? (v.paused || v.dropped ? 'warning' : 'success') : v.phase === 'ended' ? 'danger' : 'neutral'}>{status}</Badge>}
       </KitBox>
       <Text muted size="xs">{isLive && !v.firehose ? 'Copied through a temporary queue; producers are untouched.' : TAP_EXPLAIN}</Text>
       {reason ? <Text tone="warning" size="xs">{reason}</Text> : null}
       {!isLive && kind === 'exchange' && exchangeType !== 'fanout' && !reason ? <Input label="Routing key" placeholder={placeholderFor(exchangeType)} value={f.routingKey} disabled={isLive || busy}
         onChange={value => editForm(key, { routingKey: value })} onSubmit={() => { void start(t) }}/> : null}
-      <Row wrap gap="sm" justify="between">
-        <KitBox className={inline ? "d-tap-secondary" : ""} direction="row" wrap gap="sm">
+      {!inline && <Row wrap gap="sm" justify="between">
+        <KitBox direction="row" wrap gap="sm">
           {isLive || v.phase === 'stopping'
             ? <Button variant="secondary" icon="stop" disabled={busy} onPress={() => stop(key)}>Stop</Button>
             : <Button variant="primary" icon="play" disabled={!!reason || busy} onPress={() => start(t)}>Start</Button>}
-          {!inline && <>{pause}{clear}</>}
+          {pause}{clear}
           <Button variant="secondary" icon="download" disabled={!shown.length} onPress={doExport}>Export JSON</Button>
         </KitBox>
-      </Row>
+      </Row>}
       {isLive && v.queue ? <Text muted size="xs">{v.firehose ? `Firehose: tracing is on for vhost ${vhost} until you stop; copies go into ${v.queue}.` : `Copying ${v.bindings} binding${v.bindings === 1 ? '' : 's'} into ${v.queue}.`}</Text> : null}
       {firehoseOffer}
       {v.error ? <Text tone="danger" size="xs">{v.error}</Text> : null}
@@ -282,5 +281,6 @@ export function LiveTap({ kind, vhost, name, exchangeType }: { kind: Kind; vhost
       {matcher.active && v.messages.length ? <Text muted size="xs">{`${shown.length} of ${v.messages.length} match`}</Text> : null}
       {v.messages.length >= FEED_LIMIT ? <Text muted size="xs">{`Showing the newest ${FEED_LIMIT}; older ones drop off.`}</Text> : null}
     </Stack>
-  </Collapsible></KitBox>
+  return <KitBox className="d-tap-section">{inline && open ? content :
+    <Collapsible title="Live tap" description="Watch messages as they arrive" open={open} onChange={onOpen}>{content}</Collapsible>}</KitBox>
 }

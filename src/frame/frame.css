@@ -596,3 +596,14 @@ html.light { --d-topo-topic: #7046bd; --d-topo-direct: #2766b2; }
 .d-topo-options > .o-collapsible { border: 0; background: transparent; }
 .d-topo-options > .o-collapsible > .o-summary { color: var(--d-text-muted); padding: 0; font-size: 11.5px; }
 .d-topo-options { margin-block: -18px; }
+
+/* Empty exchange history matches the mock's short dashed baseline. */
+.d-exchange-spark-empty {
+  height: 18px;
+  width: 56px;
+  background-image: repeating-linear-gradient(to right, var(--d-divider) 0 2px, transparent 2px 5px);
+  background-size: 52px 1.3px;
+  background-position: 2px 15px;
+  background-repeat: no-repeat;
+}
+.d-tap-target .d-menu { flex-shrink: 0; }

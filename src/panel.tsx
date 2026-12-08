@@ -31,7 +31,8 @@ const listData = atom<ListResult | null>('listData',null)
 const queueData = atom<QueueDetail | null>('queueData',null)
 const exchangeData = atom<ExchangeDetail | null>('exchangeData',null)
 const updated = atom('updated',0)
-const listSort = atom<TableSort>('listSort',{column:'name',direction:'asc'})
+const defaultListSort = (kind: string): TableSort => kind === 'exchanges' ? {column:'inRate',direction:'desc'} : {column:'name',direction:'asc'}
+const listSort = atom<TableSort>('listSort',defaultListSort('overview'))
 const selectedConnection = atom<string | null>('selectedConnection',null)
 let context: PanelContext | undefined
 let pending = false
@@ -125,7 +126,7 @@ function navigate(action:()=>void) {
   void refresh()
 }
 function changeTab(v: string) {
-  navigate(()=>{set(tab,v);set(clusterData,null);resetResourceFilters();set(listData,null);set(selectedQueue,null);set(selectedExchange,null);set(selectedConnection,null);set(listSort,{column:'name',direction:'asc'})})
+  navigate(()=>{set(tab,v);set(clusterData,null);resetResourceFilters();set(listData,null);set(selectedQueue,null);set(selectedExchange,null);set(selectedConnection,null);set(listSort,defaultListSort(v))})
 }
 function handleNavigation(value: unknown) {
   if (!value || typeof value !== 'object') return
@@ -139,7 +140,7 @@ function handleNavigation(value: unknown) {
 /** Opens a queue or exchange detail from another tab (Topology). */
 function openTarget(t: Target) {
   navigate(()=>{
-    resetResourceFilters();set(listData,null);set(selectedConnection,null);set(listSort,{column:'name',direction:'asc'})
+    resetResourceFilters();set(listData,null);set(selectedConnection,null);set(listSort,defaultListSort(t.kind === 'exchange' ? 'exchanges' : 'queues'))
     if (t.kind==='queue') {set(tab,'queues');set(selectedExchange,null);set(selectedQueue,{vhost:t.vhost,name:t.name});set(queueData,null)}
     else {set(tab,'exchanges');set(selectedQueue,null);set(selectedExchange,{vhost:t.vhost,name:t.name});set(exchangeData,null)}
   })
@@ -189,6 +190,7 @@ async function changePassword(clear: boolean) {
 }
 export function setup(ctx: PanelContext) {
   context = ctx
+  set(listSort,defaultListSort(read(tab)))
   pending = false
   previousVisible = read(ctx.visible)
   ctx.subscriptions.push(plugin.on('rmq.updated', value => {

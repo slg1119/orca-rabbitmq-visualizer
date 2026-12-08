@@ -310,11 +310,12 @@ test('queue chips filter and sort menu preserves hide empty', async () => {
 
 test('exchange chips and search keep built-in exchanges accessible', async () => {
   const view = await mount(panel, { host: queueHost({
-    'rmq.list': () => ({ kind: 'exchanges', rows: [eventsDetail, { ...eventsDetail, name: 'amq.topic' }, { ...eventsDetail, name: 'shop.orders', type: 'direct' }] })
+    'rmq.list': () => ({ kind: 'exchanges', rows: [{ ...eventsDetail, inRate: 5 }, { ...eventsDetail, name: 'amq.topic', inRate: 3 }, { ...eventsDetail, name: 'shop.orders', type: 'direct', inRate: 20 }] })
   }) })
   try {
     await view.select({ label: 'RabbitMQ views' }, 'exchanges')
     assert.ok(view.find({ text: 'shop.orders' }))
+    assert.deepEqual(view.findAll({type:'Button',text:/^(shop\.orders|events)$/}).map(n=>n.text), ['shop.orders','events'], 'highest incoming rate first')
     assert.equal(view.find({ text: 'amq.topic' }), null)
     await view.press({ text: 'Built-in 1' })
     assert.ok(view.find({ text: 'amq.topic' }))
