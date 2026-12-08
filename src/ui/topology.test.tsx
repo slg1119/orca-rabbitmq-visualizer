@@ -23,6 +23,8 @@ test('Topology tab draws routing rows and a queue link opens its detail', async 
     await view.press({ label: 'Expand events' })
     await view.press({ type: 'Button', text: 'jobs' })
     assert.equal(view.valueOf({ label: 'RabbitMQ views' }), 'queues')
+    await view.press({label:'Queue actions'})
+    await view.press({text:'Consumers'})
     assert.ok(view.find({text:/Prefetch/}), 'queue detail shows')
     assert.deepEqual(view.persisted.plugin.selectedQueue, { vhost: '/', name: 'jobs' })
     assert.deepEqual(view.errors, [])

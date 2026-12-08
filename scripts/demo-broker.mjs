@@ -17,7 +17,7 @@ const dl = (exchange, key) => ({ 'x-dead-letter-exchange': exchange, 'x-dead-let
 
 // Totals: 1,224 messages, 38/s in, 41/s out, 24 dead letters.
 const queues = [
-  q('/', 'orders.created', 812, 52, 6, 14, 15, dl('', 'orders.created.dlq')),
+  q('/', 'orders.created', 812, 52, 6, 14, 15, {...dl('dlx', 'orders.created.dlq'), 'x-message-ttl':86400000,'x-max-length':10000}),
   q('/', 'orders.created.dlq', 24, 0, 0, 0, 0),
   q('/', 'inventory.reserve', 156, 16, 3, 8, 9, dl('', 'inventory.reserve.dlq')),
   q('/', 'inventory.reserve.dlq', 0, 0, 0, 0, 0),
@@ -87,6 +87,15 @@ const vhosts = ['/', 'staging'].map(name => {
 })
 const users = [{ name: 'admin', tags: ['administrator'] }, { name: 'monitoring', tags: ['monitoring'] }, { name: 'app-orders', tags: [] }, { name: 'app-events', tags: [] }, { name: 'guest', tags: ['administrator'] }]
 const policies = [{ name: 'orders-dlx', vhost: '/', pattern: '^orders\\.', 'apply-to': 'queues', priority: 0, definition: { 'dead-letter-exchange': 'dlx', 'max-length': 10000 } }, { name: 'dlq-ttl', vhost: '/', pattern: '\\.dlq$', 'apply-to': 'queues', priority: 0, definition: { 'message-ttl': 604800000 } }]
+const orders = queues.find(q=>q.name==='orders.created'&&q.vhost==='/')
+Object.assign(orders,{durable:true,type:'classic'})
+const deadQueue=queues.find(q=>q.name==='orders.created.dlq')
+const orderPayload=(id,i)=>JSON.stringify({orderId:id,customer:'cus_'+(1042+i),items:i%2?[{sku:'KTL-STL-1L',qty:1}]:[{sku:'MUG-BLU-12',qty:2},{sku:'TEA-GRN-50',qty:1}],total:38.5+i,currency:'EUR',...(i%2?{coupon:null}:{giftWrap:false})})
+const demoMessages=(dead=false)=>Array.from({length:dead?24:2},(_,i)=>{
+  const id='ord_8F'+(200+i), reason=i===2?'expired':i<18?'rejected':i<23?'expired':'maxlen', timestamp=Math.floor((Date.now()-(dead?(4+i*8)*60000:i*3000))/1000)
+  const payload=orderPayload(id,i)
+  return {payload,payload_bytes:Buffer.byteLength(payload),payload_encoding:'string',exchange:dead?'dlx':'orders',routing_key:'order.created',redelivered:i>0,message_count:dead?23-i:759-i,properties:{content_type:'application/json',message_id:id,delivery_mode:2,timestamp,headers:dead?{'x-death':[{queue:'orders.created',exchange:'orders',reason,count:1,time:timestamp}]}:{'x-trace-id':'7c1e9a04'}}}
+})
 const routes = {
   '/api/overview': () => overview,
   '/api/queues': () => queues,
@@ -102,6 +111,16 @@ const routes = {
 createServer((req, res) => {
   const path = (req.url || '').split('?')[0]
   const vhostQueues = path.match(/^\/api\/queues\/([^/]+)$/)
+  const detail=path.match(/^\/api\/queues\/([^/]+)\/([^/]+)(?:\/(bindings|get))?$/)
+  if(detail){
+    const q=queues.find(q=>q.name===decodeURIComponent(detail[2])&&q.vhost===decodeURIComponent(detail[1]))
+    if(q){
+      const bindings=[{source:'',destination:q.name,routing_key:q.name,destination_type:'queue',arguments:{}}]
+      if(q===orders)bindings.unshift(...['order.created','order.*.retry'].map(routing_key=>({source:'orders',destination:q.name,routing_key,destination_type:'queue',arguments:{}})))
+      const data=detail[3]==='bindings'?bindings:detail[3]==='get'?demoMessages(q===deadQueue):q
+      res.writeHead(200,{'content-type':'application/json'});res.end(JSON.stringify(data));return
+    }
+  }
   const body = vhostQueues ? queues.filter(x => x.vhost === decodeURIComponent(vhostQueues[1])) : routes[path]?.()
   res.writeHead(body ? 200 : 404, { 'content-type': 'application/json' })
   res.end(JSON.stringify(body ?? { error: 'not_found', reason: 'demo broker' }))
