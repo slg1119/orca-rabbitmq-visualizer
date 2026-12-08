@@ -10,7 +10,7 @@ import { appendQueueHistory, emptyQueueHistory, queueThreshold } from './ui/over
 import { setupWatchlist, setWatchlistProfile } from './ui/watchlist'
 import { ProfilesSection, setupProfiles } from './ui/profiles'
 import { passwordKey } from './profiles'
-import { TopologyView, loadTopology, expandTopologyOnLoad } from './ui/topology'
+import { TopologyView, loadTopology, expandTopologyOnLoad, resetTopologyData, topologyNeedsRefresh } from './ui/topology'
 import { AdminView, loadAdmin } from './ui/admin'
 import { ClusterView } from './ui/cluster'
 import type { ClusterView as ClusterData } from './cluster-model'
@@ -20,7 +20,7 @@ import { ShellHeader, ShellTabs, ShellFooter, VIEWS } from './ui/shell'
 import { KitBox } from './ui/kit'
 import { DeathHeader, DeathReasons, loadDeathSummary, loadRedriveTargets, MoveMessages, Redrive } from './ui/redrive'
 import { QueuesList } from './ui/queues'
-import { ResourceList, resetResourceFilters } from './ui/resource-list'
+import { ResourceList, resetResourceFilters, resetExchangeHistory } from './ui/resource-list'
 
 const tab = atom('activeTab', 'overview', {persist:'plugin'})
 const interval = atom('refreshInterval', '5', {persist:'plugin'})
@@ -85,7 +85,13 @@ async function refresh(initial = false) {
       if (!wasOpen && isDeadLetter(q.vhost,q.name) && !read(readOnly)) await Promise.all([loadDeathSummary(q.vhost,q.name),loadRedriveTargets(q.vhost,q.name)])
     }
     else if (x) set(exchangeData,result as ExchangeDetail)
-    else if (listKinds.includes(view)) set(listData,result as ListResult)
+    else if (listKinds.includes(view)) {
+      set(listData,result as ListResult)
+      if (view === 'exchanges' && topologyNeedsRefresh()) {
+        // Binding metadata is optional when the user's broker denies topology reads.
+        try { await loadTopology(() => !context?.signal.aborted && generation === current) } catch { /* retain usable list */ }
+      }
+    }
     else showSnapshot(result as Snapshot)
     set(updated,Date.now())
     set(issue,'')
@@ -160,13 +166,14 @@ function showSnapshot(value: Snapshot) {
   const p = value.profile
   const key = p ? JSON.stringify([p.id, p.readOnly, p.url, p.username]) : ''
   if (!p || key === shownProfile) return
-  if (shownProfile) clearQueueShapes()
+  if (shownProfile) { clearQueueShapes(); resetExchangeHistory(); resetTopologyData() }
   shownProfile = key
   setWatchlistProfile(p.id)
   void connection().catch(e => set(issue, String(e)))
 }
 /** After switching profile: views of the old broker's objects no longer apply. */
 function profileChanged() {
+  resetExchangeHistory(); resetTopologyData()
   clearQueueShapes()
   navigate(()=>{set(clusterData,null);set(listData,null);set(selectedQueue,null);set(selectedExchange,null);set(selectedConnection,null);set(queueData,null);set(exchangeData,null)})
 }
@@ -259,7 +266,7 @@ export default function Panel() {
       {ro?null:<AddQueue onDone={reload}/>}
     </Stack>:null}</Tab>
     <Tab value="exchanges" label="Exchanges">{kind==='exchanges' ? read(selectedExchange) ? <Stack gap="md"><Button variant="ghost" onPress={()=>navigate(()=>set(selectedExchange,null))}>← Exchanges</Button>{read(exchangeData)?<Stack gap="md"><ExchangeDetails detail={read(exchangeData)!}/>{ro?null:read(exchangeData)!.internal?<Text muted size="xs">Internal exchanges do not accept published messages.</Text>:<PublishForm vhost={read(exchangeData)!.vhost} exchange={read(exchangeData)!.name} onDone={reload}/>}</Stack>:read(issue)?null:<Skeleton shape="block" label="Loading exchange"/>}</Stack>:listTable:null}</Tab>
-    <Tab value="topology" label="Topology">{kind==='topology'?<TopologyView onOpen={openTarget} failed={!!read(issue)}/>:null}</Tab>
+    <Tab value="topology" label="Topology">{kind==='topology'?<TopologyView snapshot={s} onOpen={openTarget} failed={!!read(issue)}/>:null}</Tab>
     </ShellTabs>
     <KitBox className="d-shell-extra" gap="xs">
     <ProfilesSection snapshot={s} onChanged={profileChanged}/>
