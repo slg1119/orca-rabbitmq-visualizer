@@ -7,7 +7,7 @@ import { smoothPath } from './chart-path'
 export type KitTone = 'neutral' | 'accent' | 'success' | 'warning' | 'danger'
 type Press = () => unknown
 type LayoutProps = Parameters<typeof Box>[0] & { className?: string; tooltip?: string; onRowPress?: Press; onMenuDismiss?: Press }
-type ChartProps = { width: number; height: number; paths: { line: string; area?: string; tone: KitTone }[]; label: string; compact?: boolean }
+type ChartProps = { width: number; height: number; paths: { line: string; area?: string; tone: KitTone }[]; label: string; compact?: boolean; endpoint?:boolean }
 const frame = orca as unknown as { KitBox?: (props: LayoutProps) => OrcaNode; ChartSvg?: (props: ChartProps) => OrcaNode }
 export const KitBox = frame.KitBox ?? (({ className: _, tooltip: _tooltip, onRowPress: _row, onMenuDismiss: _menu, ...props }: LayoutProps) => <Box {...props}/>)
 function Chart(props: ChartProps) {
@@ -46,7 +46,7 @@ export function Spark({ values, tone = 'neutral' }: { values: number[]; tone?: K
 }
 
 export type ChartSeries = { label: string; values: number[]; tone: KitTone }
-export function AreaChart({ series, height = 100, axis }: { series: ChartSeries[]; height?: number; axis?: string[] }) {
+export function AreaChart({ series, height = 100, axis, endpoint }: { series: ChartSeries[]; height?: number; axis?: string[]; endpoint?:boolean }) {
   const values = series.flatMap(s => s.values)
   const min = values.length ? Math.min(...values) : 0
   const max = values.length ? Math.max(...values) : 0
@@ -54,7 +54,7 @@ export function AreaChart({ series, height = 100, axis }: { series: ChartSeries[
   const bounds = { min: Math.max(0, min - pad), max: max + pad }
   return <KitBox className="d-area-chart" gap="xs">
     <Row wrap gap="md">{series.map(s => <KitBox className={`d-chart-legend d-chart-tone-${s.tone}`} direction="row" align="center" gap="xs"><Text size="xs">{s.label}</Text></KitBox>)}</Row>
-    <Chart width={400} height={height} label={series.map(s => s.label).join(' / ') + ' trend'} paths={series.map((s, i) => {
+    <Chart width={400} height={height} endpoint={endpoint} label={series.map(s => s.label).join(' / ') + ' trend'} paths={series.map((s, i) => {
       const p = smoothPath(s.values, 400, height, bounds)
       return { line: p.line, area: i === 0 ? p.area : undefined, tone: s.tone }
     })}/>
@@ -92,7 +92,7 @@ export function ChipGroup<T extends string>({ options, value, onChange }: { opti
   return <Row gap="xs" wrap>{options.map(o => <Chip label={o.label} count={o.count} selected={o.value === value} onPress={() => onChange(o.value)}/>)}</Row>
 }
 
-export type MenuItem = { label: string; onPress: Press; checked?: boolean; disabled?: boolean }
+export type MenuItem = { label: string; onPress: Press; checked?: boolean; disabled?: boolean; tone?: KitTone }
 const activeMenu = atom<string | null>(null)
 export function MenuButton({ label, icon, id, items, accessibleLabel, disabled }: { label?: string; icon?: string; id?: string; items: MenuItem[]; accessibleLabel?: string; disabled?: boolean }) {
   const title = label ?? (icon === 'more' ? '⋯' : icon) ?? '⋯'
@@ -101,7 +101,7 @@ export function MenuButton({ label, icon, id, items, accessibleLabel, disabled }
   return <KitBox className="d-menu" onMenuDismiss={open ? () => set(activeMenu, null) : undefined}>
     {icon && !label ? <IconButton icon={icon as Parameters<typeof IconButton>[0]['icon']} label={accessibleLabel ?? title} size="sm" disabled={disabled} onPress={() => set(activeMenu, open ? null : key)}/> : <CatalogButton size="sm" variant="ghost" disabled={disabled} tooltip={accessibleLabel} onPress={() => set(activeMenu, open ? null : key)}>{title}</CatalogButton>}
     {open && <KitBox className="d-menu-popup" gap="none">
-      {items.map(item => <CatalogButton variant="ghost" size="sm" icon={item.checked ? 'check' : undefined} disabled={item.disabled} onPress={() => { set(activeMenu, null); return item.onPress() }}>{item.label}</CatalogButton>)}
+      {items.map(item => <CatalogButton variant="ghost" size="sm" icon={item.checked ? 'check' : undefined} disabled={item.disabled} tone={item.tone} onPress={() => { set(activeMenu, null); return item.onPress() }}>{item.label}</CatalogButton>)}
     </KitBox>}
   </KitBox>
 }
