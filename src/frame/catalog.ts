@@ -110,14 +110,19 @@ export function Box(p: BoxProps) {
 /** Design kit layout extension; the testing renderer uses Box instead. */
 export const KitBox = Box
 
+let chartSequence = 0
 export function ChartSvg({ width, height, paths, label, compact, endpoint }: {
   width: number; height: number; paths: { line: string; area?: string; tone: string }[]; label: string; compact?: boolean; endpoint?:boolean
 }) {
+  const gradient = 'f1-chart-' + (++chartSequence)
   return h('svg', { class: cx('d-chart-svg', compact && 'd-chart-compact'), viewBox: `0 0 ${width} ${height}`, width, height, preserveAspectRatio: 'none', role: 'img', 'aria-label': label },
-    paths.map(p => h('g', { class: `d-chart-tone-${p.tone}` },
-      p.area ? h('path', { d: p.area, class: 'd-chart-fill' }) : null,
-      h('path', { d: p.line, fill: 'none', class: 'd-chart-line', 'vector-effect': 'non-scaling-stroke' }),
-      endpoint && p.line ? h('circle',{cx:width-2,cy:Math.max(2,Math.min(height-2,Number(p.line.trim().split(/\s+/).at(-1)))),r:2.5,fill:'var(--chart-color)'}) : null)))
+    !compact && h('defs', null,
+      h('linearGradient', {id:gradient,gradientUnits:'userSpaceOnUse',x1:0,y1:0,x2:width,y2:0},h('stop',{offset:'0%', 'stop-color':'var(--f1-chart-start)'}),h('stop',{offset:'55%', 'stop-color':'var(--f1-chart-mid)'}),h('stop',{offset:'100%', 'stop-color':'var(--f1-chart-end)'})),
+      h('linearGradient',{id:gradient+'-fill',x1:'0%',y1:'0%',x2:'0%',y2:'100%'},h('stop',{offset:'0%','stop-color':'var(--f1-chart-mid)','stop-opacity':'.2'}),h('stop',{offset:'100%','stop-color':'var(--f1-chart-mid)','stop-opacity':'0'}))),
+    paths.map((p,i) => h('g', { class: `d-chart-tone-${p.tone}` },
+      p.area ? h('path', { d: p.area, class: 'd-chart-fill', style: !compact && i===0 ? {fill:'url(#'+gradient+'-fill)',opacity:'1'} : undefined }) : null,
+      h('path', { d: p.line, fill: 'none', class: 'd-chart-line', style: !compact ? {stroke:i===0 ? 'url(#'+gradient+')' : 'var(--f1-out)'} : undefined, 'vector-effect': 'non-scaling-stroke' }),
+      endpoint && p.line && i===0 ? h('circle',{cx:width-2,cy:Math.max(2,Math.min(height-2,Number(p.line.trim().split(/\s+/).at(-1)))),r:3,fill:compact?'var(--chart-color)':'var(--f1-chart-end)',stroke:'var(--card)','stroke-width':1}) : null)))
 }
 
 export function Grid({ columns = 2, minItemWidth, gap = 'md', children }: WithChildren & { columns?: number; minItemWidth?: 'xs' | 'sm' | 'md' | 'lg'; gap?: Gap }) {
@@ -328,12 +333,25 @@ export function Tabs({ label, value, defaultValue, onChange, children, overflow,
     if (next) { pick(next.value); queueMicrotask(() => (document.getElementById(`${id}-${next.value}`) as HTMLElement | null)?.focus()) }
   }
   const selected = tabs.find(t => t.value === current)
-  return h('div', { class: cx('o-tabs', overflow && 'd-shell-tabs') },
-    h('div', { class: 'o-tablist', role: 'tablist', 'aria-label': label, onKeydown: move },
+  const list = h('div', { class: 'o-tablist' , role: 'tablist', 'aria-label': label, onKeydown: move },
       tabs.map(t => h('button', {
-        key: t.value, type: 'button', role: 'tab', id: `${id}-${t.value}`, class: cx('o-tab', t.value === current && 'selected', overflow?.includes(t.value) && 'd-overflow-tab'), 'aria-selected': t.value === current ? 'true' : 'false',
+        key: t.value, type: 'button', role: 'tab', id: `${id}-${t.value}`, class: cx('o-tab', t.value === current && 'selected'), 'aria-selected': t.value === current ? 'true' : 'false',
         tabindex: overflow || t.value === current ? '0' : '-1', disabled: !!t.disabled, onClick: () => pick(t.value)
-      }, Icon({ name: t.icon }), h('span', null, t.label))), overflow ? h('div', { class: cx('d-more-tab', overflow.includes(current ?? '') && 'selected') }, more) : null),
+      }, Icon({ name: t.icon }), h('span', null, t.label))))
+  if (overflow) queueMicrotask(() => {
+    const active = document.getElementById(id + '-' + current)
+    const scroll = active?.parentElement
+    if (active && scroll && scroll.dataset.active !== current) {
+      scroll.dataset.active = current
+      if (active.offsetLeft < scroll.scrollLeft || active.offsetLeft + active.offsetWidth > scroll.scrollLeft + scroll.clientWidth) scroll.scrollLeft = active.offsetLeft - 4
+    }
+  })
+  return h('div', { class: cx('o-tabs', overflow && 'd-shell-tabs') },
+    overflow ? h('div', { class:'f1-nav f1-glass' }, list,
+      h('button', { class:'f1-nav-next o-btn icon', type:'button', 'aria-label':'Scroll sections', onClick:(e:Event)=>{
+        const el = (e.currentTarget as HTMLElement).previousElementSibling as HTMLElement
+        el.scrollLeft = el.scrollLeft + el.clientWidth >= el.scrollWidth - 2 ? 0 : el.scrollLeft + el.clientWidth * .75
+      }}, Icon({name:'next',size:14}))) : list,
     selected ? h('div', { key: selected.value, class: 'o-tabpanel o-stack g-md ai-auto', role: 'tabpanel', 'aria-labelledby': `${id}-${selected.value}` }, selected.children) : null)
 }
 

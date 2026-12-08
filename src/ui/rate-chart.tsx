@@ -16,7 +16,7 @@ export function QueueRates({ samples, publishRate, deliverRate }: { samples: Que
       <Text size="xs" muted>peak in {samples.length ? formatRate(Math.max(...incoming)) : '—'} · peak out {samples.length ? formatRate(Math.max(...outgoing)) : '—'}</Text>
     </KitBox>
     {samples.length < 2 ? <Text size="xs" muted>Collecting samples…</Text> :
-      <AreaChart height={52} series={[
+      <AreaChart endpoint height={64} axis={[duration + " ago", "now"]} series={[
         { label: 'In', values: incoming, tone: 'accent' },
         { label: 'Out', values: outgoing, tone: 'neutral' }
       ]}/>}

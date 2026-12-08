@@ -67,10 +67,10 @@ export function Stat({ value, label }: StatProps) {
   return <KitBox className="d-stat" gap="none"><Text weight="semibold">{value}</Text><Text size="xs">{label}</Text></KitBox>
 }
 
-export function HeroCard({ status, headline, detail, stats, values }: { status: string; headline: string; detail: string; stats: StatProps[]; values: number[] }) {
+export function HeroCard({ status, tone = 'neutral', headline, detail, stats, values }: { status: string; tone?: KitTone; headline: string; detail: string; stats: StatProps[]; values: number[] }) {
   return <KitBox className="d-hero" gap="xs">
-    <KitBox className="d-hero-status"><Text weight="semibold" size="sm">{status}</Text><KitBox grow/><Text size="xs">last hour</Text></KitBox>
-    <KitBox className="d-hero-headline"><Text weight="semibold">{headline}</Text></KitBox>
+    <KitBox className={'d-hero-status d-chart-tone-'+tone}><Text weight="semibold" size="sm">{status}</Text><KitBox grow/><Text size="xs">last hour</Text></KitBox>
+    <KitBox className="d-hero-headline" direction="row" align="end"><Text weight="semibold">{headline.match(/^([\d,]+) messages waiting/)?.[1] ?? headline}</Text>{/^([\d,]+) messages waiting/.test(headline) && <Text weight="medium">{headline.replace(/^[\d,]+ /,"")}</Text>}</KitBox>
     <KitBox className="d-hero-detail"><Text>{detail}</Text></KitBox>
     <KitBox className="d-hero-stats" direction="row" gap="lg" wrap>{stats.map(s => <Stat {...s}/>)}</KitBox>
     <KitBox className="d-hero-chart"><Chart width={400} height={46} label="Total messages trend" paths={[{ ...smoothPath(values, 400, 46), tone: 'neutral' }]}/></KitBox>
