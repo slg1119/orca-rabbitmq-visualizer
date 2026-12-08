@@ -30,10 +30,10 @@ function MessageCard({ index, m, budget, advancedDetails, controls }: { index: n
     <KitBox className="d-message-head" direction="row" align="center" gap="xs" wrap><Text weight="semibold">#{index+1}</Text><KitBox className="d-mono"><Text muted>{m.routingKey}</Text></KitBox>{m.redelivered&&<Badge tone="warning">redelivered</Badge>}<KitBox grow/><Text size="xs" muted>{formatBytes(m.bytes)}{time?' · '+time:''}</Text></KitBox>
     <KitBox className="d-message-chips" direction="row" wrap gap="xs">{[...Object.entries(properties),...headerEntries,...(advancedDetails&&m.exchange?[['exchange',m.exchange]]:[])].map(([key,value])=><KitBox className="d-message-chip" direction="row" gap="xs"><Text muted>{key}</Text><Text>{typeof value==='string'?value:JSON.stringify(value)}</Text></KitBox>)}</KitBox>
     {code ? <CodeView label={`Message ${index + 1} payload`} code={code} language={pretty.json?'json':undefined} wrap/> : <Text muted size="xs">(empty payload)</Text>}
-    {controls}
     {m.encoding==='base64'&&<Text muted size="xs">Base64 payload</Text>}
     {m.payloadTruncated ? <Text muted size="xs">Payload truncated to fit one answer; the message is {m.bytes} bytes.</Text> : null}
     {code.length < pretty.code.length ? <Text muted size="xs">Showing the first {code.length} characters.</Text> : null}
+    {controls}
   </KitBox>
 }
 
