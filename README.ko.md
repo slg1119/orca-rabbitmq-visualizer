@@ -12,7 +12,7 @@
 실시간 상태 표시줄, 사이드바 관리 콘솔, DLQ 재처리, 에이전트용 MCP 서버.</p>
 
 <p>
-<img alt="version 1.2.0" src="https://img.shields.io/badge/version-1.2.0-8b5cff?style=flat-square">
+<img alt="version 1.3.0" src="https://img.shields.io/badge/version-1.3.0-8b5cff?style=flat-square">
 <img alt="license MIT" src="https://img.shields.io/badge/license-MIT-22e1ff?style=flat-square">
 <img alt="Orca 1.4.276 이상" src="https://img.shields.io/badge/Orca-%E2%89%A5%201.4.276-6d4bff?style=flat-square">
 <img alt="MCP ready" src="https://img.shields.io/badge/MCP-ready-ff4fd8?style=flat-square">
@@ -69,6 +69,16 @@ RabbitMQ Visualizer는 브로커를 지금 일하는 곳으로 가져옵니다. 
 </table>
 
 ## 🆕 새로운 기능
+
+**1.3.0**
+- **새 디자인**: 유리 패널, 은은한 브랜드 빛, 한 줄로 스크롤되는 탭, 하단 상태 줄 하나. Orca 다크·라이트 테마를 모두 지원합니다.
+- **Overview**: 큰 대기 메시지 수, in/out/unacked/consumers 요약 줄, 추세 화살표가 붙은 깊이 막대, "empty in ~40 min" 같은 비는 시간 예측, 데이터 범위에 맞춘 처리량 차트.
+- **큐 상세**: 깊이와 in/out 속도 차트(최고치 포함), 가져온 메시지의 페이로드 형태와 변화 감지, "Find in code".
+- **Dead letter**: x-death로 본 실패 이유, 최근 dead letter, 원래 큐나 다른 큐로 redrive·이동, 내보낸 메시지 다시 보내기.
+- **Exchange와 binding**: exchange 추가·삭제, binding 추가·해제. 지우는 동작은 한 번 더 확인하고, 읽기 전용 모드에서는 거부합니다.
+- **Cluster 화면**: 노드, 메모리·디스크 경보, Erlang 프로세스, 큐 배치. MCP 도구 `rabbitmq_cluster`, `rabbitmq_dlq_summary` 추가.
+- **Stream과 tap**: stream 큐를 offset부터 보기, 파일로 메시지 publish, Live tap의 firehose(패널 전용, 켜기 전에 확인).
+- **Flow**: 큐가 많은 브로커는 이름 접두사로 묶고, 묶음은 직접 펼치고 접습니다. 긴 이름은 잘리지 않고 줄바꿈됩니다.
 
 **1.2.0**
 - **패널 하나, 아이콘 하나**: live flow가 RabbitMQ 패널의 **Flow** 탭으로 들어가서 액티비티 바 버튼이 두 개에서 토끼 하나로 줄었습니다. **RabbitMQ: Toggle live flow** 명령은 없어졌고 **RabbitMQ: Toggle panel**로 전부 엽니다.

@@ -12,7 +12,7 @@
 A live status bar, a management console in the sidebar, DLQ redrive and an MCP server for your agents.</p>
 
 <p>
-<img alt="version 1.2.0" src="https://img.shields.io/badge/version-1.2.0-8b5cff?style=flat-square">
+<img alt="version 1.3.0" src="https://img.shields.io/badge/version-1.3.0-8b5cff?style=flat-square">
 <img alt="license MIT" src="https://img.shields.io/badge/license-MIT-22e1ff?style=flat-square">
 <img alt="Orca 1.4.276 or newer" src="https://img.shields.io/badge/Orca-%E2%89%A5%201.4.276-6d4bff?style=flat-square">
 <img alt="MCP ready" src="https://img.shields.io/badge/MCP-ready-ff4fd8?style=flat-square">
@@ -69,6 +69,16 @@ Your coding agents get the same view through a local MCP server, with writes off
 </table>
 
 ## 🆕 What's new
+
+**1.3.0**
+- **New look**: glass panels, a soft brand glow, one scrollable row of tabs and a single status line, in Orca's dark and light themes.
+- **Overview**: a large backlog headline, an in/out/unacked/consumers strip, depth bars with trend arrows, "empty in ~40 min" estimates and a throughput chart scaled to the data.
+- **Queue detail**: depth and in/out rate charts with peaks, payload shape and drift in fetched messages, and "Find in code".
+- **Dead letters**: why messages died (from x-death), the latest dead letters, and redrive or move them to any queue; replay exported messages.
+- **Exchanges and bindings**: add or delete an exchange, add a binding or unbind, each destructive step confirmed. Refused in read-only mode.
+- **Cluster view**: nodes, memory and disk alarms, Erlang processes and queue placement, plus MCP tools `rabbitmq_cluster` and `rabbitmq_dlq_summary`.
+- **Streams and taps**: browse stream queues from an offset, publish a message from a file, and use the firehose in Live tap (panel only, confirmed first).
+- **Flow**: large brokers group queues by name prefix; expand and collapse groups yourself, long names wrap instead of being cut.
 
 **1.2.0**
 - **One panel, one icon**: the live flow is now the **Flow** tab of the RabbitMQ panel, so the activity bar shows a single rabbit button instead of two. The **RabbitMQ: Toggle live flow** command is gone; **RabbitMQ: Toggle panel** opens everything.
