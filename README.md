@@ -91,12 +91,12 @@ Your coding agents get the same view through a local MCP server, with writes off
 <td><img src="assets/screenshots/04-topology.png" alt="Routing tree and dead-letter chains"><p align="center"><sub><b>Topology and dead-letter chains</b></sub></p></td>
 </tr>
 <tr>
-<td><img src="assets/screenshots/05-dlq-watchlist.png" alt="Watched queues, alerts and a DLQ with x-death headers"><p align="center"><sub><b>DLQ redrive, watchlist and alerts</b></sub></p></td>
+<td><img src="assets/screenshots/05-dlq-watchlist.png" alt="Watched queues, alerts and DLQ reasons from x-death"><p align="center"><sub><b>DLQ redrive, watchlist and alerts</b></sub></p></td>
 <td><img src="assets/screenshots/06-mcp-agents.png" alt="MCP tools and an agent conversation"><p align="center"><sub><b>MCP tools for agents</b></sub></p></td>
 </tr>
 </table>
 
-<sub>All screenshots show a fictional demo broker (<code>scripts/demo-broker.mjs</code>).</sub>
+<sub>All screenshots use fictional fixture data.</sub>
 
 ## 🚀 Quick start
 
@@ -310,7 +310,7 @@ orca plugin test .                        # unit and panel tests
 
 **How the panel runs**: the panel is an html panel (`src/frame/index.html`) so it can draw the Flow canvas, yet its UI is still written with Orca's components API (`src/panel.tsx`, `src/ui/`). An import map points `orca` at `src/frame/orca.ts`, a small implementation of that API (atoms, the component catalog, the worker bridge) that renders to the DOM. The same components still run under `orca/testing` in the tests. `orca plugin check` renders components panels only, so it no longer renders this one.
 
-**Store media**: the screenshots up to v1.1.0 came from `scripts/shoot-showcase.sh`, which captures the `showcase-*` check scenarios (`orca plugin shot --scenario`, components panels only) against the fictional `scripts/demo-broker.mjs` (macOS; it hides Orca's window for the batch and always restores it). `scripts/render-media.sh` composes `assets/icon.png`, `assets/cover.png` and `assets/screenshots/*.png` from the HTML in `assets/src` with headless Chrome.
+**Store media**: run `node scripts/shoot-showcase.mjs` with Node 22+, JDK 21, and a sibling RabbitMQ JetBrains checkout whose vendored UI matches this plugin. Set `JB_REPO` to that checkout if it lives outside the default path in the script. The script uses that checkout’s Playwright and Chromium to capture its fixture-only dev server into `.orca/shots/showcase/`. Then run `scripts/render-media.sh` to compose `assets/icon.png`, `assets/cover.png`, and `assets/screenshots/*.png` from the HTML in `assets/src` with headless Chrome.
 
 <details>
 <summary><b>Calling worker requests from the CLI</b> (use test queues only)</summary>
@@ -354,8 +354,8 @@ src/client.ts          Management API client
 src/mcp/               MCP server, router and tools
 src/profiles.ts        broker profiles; src/env-detect.ts  .env detection
 src/topology-model.ts  routing tree and dead-letter chains
-src/panel.check.ts     check scenarios; src/showcase.ts  store-media scenarios
-scripts/               demo broker, shot and render scripts
+src/panel.check.ts     check scenarios
+scripts/               flow demo, capture and render scripts
 assets/                icon, cover, screenshots; assets/src/ holds their sources
 ```
 </details>
