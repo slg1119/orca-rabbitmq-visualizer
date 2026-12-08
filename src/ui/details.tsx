@@ -11,22 +11,32 @@ import { LiveTap } from './tap'
 import { QueueRates } from './rate-chart'
 const exchangeName = (name: string) => name || '(AMQP default)'
 const extras = atom<Record<string,string>>({})
-export function QueueDetails({detail:d, samples = [], threshold, findUsages = false, children, messageSection, onTopologyChanged = () => {}}: {detail:QueueDetail; samples?: QueueSample[]; threshold?: number | null; findUsages?: boolean; children?: (items:{label:string;onPress:()=>unknown}[])=>import('orca').OrcaNode; onTopologyChanged?: () => void; messageSection?: import('orca').OrcaNode}) {
+export function QueueBadges({detail:d, threshold}: {detail:QueueDetail; threshold?:number|null}) {
   const drift = queueShapeDrift(d.vhost, d.name)
   const tooltip = drift ? [...drift.added.map(p=>'Added: '+p), ...drift.removed.map(p=>'Removed: '+p), ...drift.changed.map(c=>'Changed: '+(c.path || '(root)')+' ('+c.from+' → '+c.to+')')].join('\n') : undefined
+  return <KitBox className="f1-queue-badges" direction="row" align="center" gap="xs" wrap>
+    {d.state && d.state.toLowerCase() !== 'unknown' && <Badge tone={d.state==='running'?'success':'neutral'}>{d.state}</Badge>}
+    {threshold != null && <Badge tone="warning">over {formatInt(threshold)}</Badge>}
+    {drift && <Badge tone="warning" tooltip={tooltip}>shape changed</Badge>}
+    <Badge>{d.type || 'queue'}</Badge><Badge>{d.durable ? 'durable' : 'transient'}</Badge>
+  </KitBox>
+}
+export function QueueDetails({detail:d, samples = [], threshold, badgesInCrumb = false, findUsages = false, children, messageSection, onTopologyChanged = () => {}}: {detail:QueueDetail; samples?: QueueSample[]; threshold?: number | null; badgesInCrumb?: boolean; findUsages?: boolean; children?: (items:{label:string;onPress:()=>unknown}[])=>import('orca').OrcaNode; onTopologyChanged?: () => void; messageSection?: import('orca').OrcaNode}) {
   const key = JSON.stringify([d.vhost,d.name])
   const extra = read(extras)[key] ?? (d.type==='stream'?'stream':'')
   const choose = (value:string) => update(extras, all=>({...all,[key]:extra===value?'':value}))
   const recent = samples.filter(s=>s.t >= (samples.at(-1)?.t ?? 0)-3600000)
   const delta = recent.length>1 ? d.messages-recent[0].messages : 0
   const duration = recent.length>1 ? Math.max(1,Math.round((recent.at(-1)!.t-recent[0].t)/60000)) : 0
+  const span = Math.max(0,(samples.at(-1)?.t ?? 0)-(samples[0]?.t ?? 0))
+  const sampleSpan = span < 60000 ? Math.round(span/1000)+' s' : Math.round(span/60000)+' min'
   const human = (label:string,value:unknown) => typeof value==='number' && /ttl|expires|timeout/.test(label) ? value>=3600000 ? Math.round(value/3600000*10)/10+' h' : value>=60000 ? Math.round(value/60000*10)/10+' min' : value>=1000 ? value/1000+' s' : value+' ms' : ''
   return <KitBox className="d-queue-detail f1-queue-detail" gap="none">
-      <KitBox className="d-detail-title" direction="row" wrap align="center" gap="xs">{threshold != null ? <Badge tone="warning">over {formatInt(threshold)}</Badge> : <Badge tone={d.state==='running'?'success':'neutral'}>{d.state || 'Unknown'}</Badge>}{drift && <Badge tone="warning" tooltip={tooltip}>shape changed</Badge>}<KitBox grow/><Badge>{d.type || 'queue'}</Badge><Badge>{d.durable ? 'durable' : 'transient'}</Badge></KitBox>
+    {!badgesInCrumb && <QueueBadges detail={d} threshold={threshold}/>}
     <KitBox className="d-detail-summary f1-panel" gap="none">
-      <SectionHeader title="Depth"/>
+      <SectionHeader title="Depth" aside={samples.length>1 ? "last "+sampleSpan : undefined}/>
       <KitBox className="d-detail-depth" direction="row" align="center" gap="sm"><Text weight="semibold">{formatInt(d.messages)}</Text>{delta!==0 && <Text tone={delta>0?'warning':'success'} size="xs">{delta>0?'↑':'↓'} {formatInt(Math.abs(delta))} in {duration>=60?'1 h':duration+' min'}</Text>}</KitBox>
-      <AreaChart endpoint height={70} series={[{label:'Queue depth',values:samples.length ? samples.map(s=>s.messages) : [d.messages],tone:threshold != null ? 'warning' : 'neutral'}]}/>
+      <AreaChart endpoint height={70} showLegend={false} yAxis="top" axis={samples.length>1?[sampleSpan+" ago","now"]:["now"]} series={[{label:'Queue depth',values:samples.length ? samples.map(s=>s.messages) : [d.messages],tone:threshold != null ? 'warning' : 'neutral'}]}/>
       <KitBox className="f1-breakdown" direction="row" gap="none">{[
         {value:formatInt(d.ready),label:'ready'},{value:formatInt(d.unacked),label:'unacked'},
         {value:d.consumers,label:'consumers'},{value:formatRate(d.publishRate),label:'in'},{value:formatRate(d.deliverRate),label:'out'}

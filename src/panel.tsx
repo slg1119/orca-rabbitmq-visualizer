@@ -5,7 +5,7 @@ import { DEFAULT_CONFIG, emptySnapshot, errorSnapshot, type Snapshot } from './m
 
 import type { ListResult, ListKind, QueueDetail, ExchangeDetail } from './console-model'
 import { AddExchange } from './ui/topology-actions'
-import { QueueDetails, ExchangeDetails } from './ui/details'
+import { QueueDetails, QueueBadges, ExchangeDetails } from './ui/details'
 import { readOnly, clearQueueShapes, disarm, disposeActions, applyCheckSeed, QueueActions, GetMessages, PublishForm, AddQueue, CloseConnection } from './ui/actions'
 import { Overview } from './ui/overview'
 import { appendQueueHistory, emptyQueueHistory, queueThreshold } from './ui/overview-model'
@@ -269,7 +269,7 @@ export default function Panel() {
     </Tab>
     <Tab value="flow" label="Flow">{kind==='flow'?<FlowView onOpen={openTarget}/>:null}</Tab>
     <Tab value="queues" label="Queues">{kind==='queues' ? read(selectedQueue) ? <KitBox className="d-detail-screen" gap="none">
-      <KitBox className="d-detail-crumb" direction="row" align="center" gap="xs"><Button variant="ghost" onPress={()=>navigate(()=>{set(selectedQueue,null);set(queueData,null);set(dlqExtra,'')})}>Queues</Button><Text muted>/</Text><Text weight="medium">{read(selectedQueue)?.name}</Text></KitBox>
+      <KitBox className="d-detail-crumb" direction="row" align="center" gap="xs"><Button variant="ghost" onPress={()=>navigate(()=>{set(selectedQueue,null);set(queueData,null);set(dlqExtra,'')})}>Queues</Button><Text muted>/</Text><Text weight="medium" truncate>{read(selectedQueue)?.name}</Text>{detail && !isDeadLetter(detail.vhost,detail.name) && <><KitBox grow/><QueueBadges detail={detail} threshold={detailRow ? queueThreshold(s,detailRow) : null}/></>}</KitBox>
       {detail ? isDeadLetter(detail.vhost,detail.name) ? <KitBox className="d-dlq-detail" gap="none">
         <DeathHeader vhost={detail.vhost} queue={detail.name} messages={detail.messages} consumers={detail.consumers} readOnly={ro} actions={<MenuButton icon="more" id="dlq-extras" accessibleLabel="DLQ actions" items={[
           ...(!ro?[{label:'Move to…',onPress:()=>set(dlqExtra,read(dlqExtra)==='move'?'':'move')},{label:'Source queues',onPress:()=>set(dlqExtra,read(dlqExtra)==='sources'?'':'sources')},...([{label:'Publish',mode:'publish'},{label:'Get messages',mode:'peek'},{label:'Purge…',mode:'purge',tone:'danger' as const},{label:'Delete queue',mode:'delete',tone:'danger' as const}].map(a=>({label:a.label,tone:a.tone,onPress:()=>{disarm();set(dlqExtra,read(dlqExtra)===a.mode?'':a.mode)}})))]:[]),{label:'Queue details',onPress:()=>set(dlqExtra,read(dlqExtra)==='details'?'':'details')}
@@ -279,7 +279,7 @@ export default function Panel() {
         {!ro && ['publish','peek','purge','delete'].includes(read(dlqExtra)) && <QueueActions dlq modeOverride={read(dlqExtra)} stream={detail.type==='stream'} hideRedrive vhost={detail.vhost} queue={detail.name} messages={detail.messages} onChanged={refreshDeadLetter} onDeleted={()=>navigate(()=>{set(selectedQueue,null);set(queueData,null)})}/>}
         {read(dlqExtra)==='details' && <QueueDetails onTopologyChanged={topologyChanged} findUsages={read(findUsages)} detail={detail}/>}
         {!ro && <DeathReasons vhost={detail.vhost} queue={detail.name} showSources={read(dlqExtra)==='sources'}/>}
-      </KitBox> : <QueueDetails onTopologyChanged={topologyChanged} findUsages={read(findUsages)} detail={detail} samples={read(queueHistory).queues[`${detail.vhost}|${detail.name}`]} threshold={detailRow ? queueThreshold(s,detailRow) : null}
+      </KitBox> : <QueueDetails badgesInCrumb onTopologyChanged={topologyChanged} findUsages={read(findUsages)} detail={detail} samples={read(queueHistory).queues[`${detail.vhost}|${detail.name}`]} threshold={detailRow ? queueThreshold(s,detailRow) : null}
         messageSection={ro||detail.type==='stream'?undefined:<GetMessages vhost={detail.vhost} queue={detail.name} ready={detail.ready}/>}
         children={ro?undefined:items=><QueueActions stream={detail.type === 'stream'} vhost={detail.vhost} queue={detail.name} messages={detail.messages} onChanged={reload} onDeleted={()=>navigate(()=>{set(selectedQueue,null);set(queueData,null)})} extraItems={items}/>}/> :read(issue)?null:<Skeleton shape="block" label="Loading queue"/>}
       </KitBox>:<Stack gap="md">

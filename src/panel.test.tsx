@@ -177,7 +177,10 @@ test('get messages renders payloads and remaining count', async () => {
   try {
     await openJobs(view)
     await view.press({text:'Peek'})
-    await view.type({ label: 'Messages' }, '2', { replace: true })
+    await view.type({ label: 'Messages' }, '1', { replace: true })
+    await view.press({ label: 'Increase message count' })
+    await view.press({ label: 'Decrease message count' })
+    await view.press({ label: 'Increase message count' })
     await view.press({ type: 'Button', text: 'Get messages' })
     assert.deepEqual(peeks, [{ vhost: '/', queue: 'jobs', count: 2, requeue: true }])
     await view.press({label:'Queue actions'})

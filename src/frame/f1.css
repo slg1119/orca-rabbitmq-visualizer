@@ -149,3 +149,56 @@ body::before {content:"";position:absolute;inset:0 0 auto;height:340px;pointer-e
   .d-overview-col.left,.d-overview-col.right {display:contents}
   .d-hero-stats {gap:0!important}
 }
+
+/* F1 fixture review refinements. Box layout defaults are inline, so these
+   component-specific spacing overrides deliberately win over them. */
+body::before {mask-image:linear-gradient(to bottom, currentColor 0%, currentColor 25%, transparent 100%)}
+#root:has(.d-shell-header) {padding-bottom:36px}
+.d-shell-footer {padding:6px 10px!important;min-height:30px}
+.d-shell-header .d-profile-pill > .d-menu > .o-btn {background:var(--f1-control);border:1px solid var(--f1-control-line);border-radius:999px}
+.d-hero-stats {min-height:46px;align-items:center;padding:0 2px!important}
+.d-hero-stats .d-stat {gap:5px!important;padding:11px 5px!important;line-height:1.25}
+.d-hero-stats .d-stat + .d-stat {border-left:0;position:relative}
+.d-hero-stats .d-stat + .d-stat::before {content:"";position:absolute;left:0;top:11px;bottom:11px;width:1px;background:var(--border)}
+.d-overview-queues .f1-depth-row {padding:3px 0 9px!important}
+.d-overview-queues .d-list-row {padding:0!important;min-height:0}
+.d-overview-queues .f1-depth-meter {margin-top:6px!important}
+.d-overview-queues .f1-depth-trend .o-text {font-size:9px}
+.d-overview-queues .d-list-trailing .o-row {gap:4px!important}
+.d-overview-queues .d-queue-number {width:auto}
+.f1-throughput-header,.f1-rates-header,.f1-node-header {margin-bottom:8px!important}
+.f1-throughput-header > .o-text:first-child {font-size:13px}
+.f1-throughput-header .d-range-pill .o-btn {border:0;background:none}
+.f1-rate-legend {white-space:nowrap}
+.f1-rate-legend .d-chart-legend::before {width:10px;height:3px;border-radius:2px}
+.f1-rate-legend .d-chart-tone-neutral::before {background:var(--f1-out)}
+.f1-rate-legend .d-chart-legend > .o-text.w-semibold {color:var(--fg);font-size:13px}
+.f1-queue-rate-legend .d-chart-legend > .o-text.w-semibold {font-size:16px}
+.f1-chart-layout {gap:7px!important;align-items:stretch}
+.f1-chart-y {justify-content:space-between;padding:0 0 18px!important;min-width:22px;flex:none}
+.f1-chart-y .o-text,.f1-chart-top .o-text,.f1-chart-x .o-text {font-size:10.5px}
+.f1-chart-plot {min-width:0;gap:4px!important}
+.f1-chart-layout .d-chart-svg {margin-top:0;background:repeating-linear-gradient(to bottom,var(--border) 0 1px,transparent 1px 50%)}
+.f1-queue-detail .d-detail-summary .d-area-chart > .o-row {display:none}
+.f1-node-header .d-mono .o-text {font-size:12px;font-weight:500}
+.d-overview-nodes .f1-node-memory .o-text.w-semibold,.d-overview-nodes .f1-node-header .o-text.w-semibold {font-size:12px}
+.d-overview-nodes .f1-node-memory .d-thin-bar {margin:0}
+.f1-node-memory > .o-box.grow {min-width:30px}
+.d-detail-crumb:has(.f1-queue-badges) {gap:6px!important;flex-wrap:wrap}
+.f1-queue-badges {margin-left:auto!important;flex:none;justify-content:flex-end}
+.f1-queue-badges .o-badge {padding:2px 8px;font-size:11px}
+.f1-queue-badges .t-success {color:var(--success);background:var(--d-success-tint)}
+.f1-queue-detail .d-message-tools {gap:8px!important;flex-wrap:nowrap}
+.f1-count-stepper {width:56px;border:1px solid var(--f1-control-line);border-radius:999px;background:var(--f1-control);overflow:hidden}
+.f1-count-stepper .o-field {flex:1;min-width:0}
+.f1-count-stepper .o-input {background:transparent;border:0;text-align:center;padding:0 1px 0 7px!important;height:26px}
+.f1-count-stepper .o-input.invalid {color:var(--danger)}
+.f1-count-arrows {flex:none;align-items:center}
+.f1-count-arrows .o-btn.icon {height:12px;width:18px;border:0;background:transparent;color:var(--muted)}
+.f1-count-arrows .o-icon {width:12px;height:12px}
+.f1-queue-detail .d-peek-segment {border:1px solid var(--border)}
+.f1-queue-detail .d-peek-segment .d-button .o-btn {padding:0 12px;min-width:0;border-radius:999px}
+.d-detail-crumb:has(.f1-queue-badges) > .o-text.truncate {flex:0 1 auto}
+.f1-queue-badges .o-badge.t-success::before {content:"";width:6px;height:6px;border-radius:50%;background:var(--success)}
+.f1-queue-detail .d-message-tools > .o-btn {margin-left:auto}
+.f1-count-stepper:focus-within {outline:1px solid var(--ring);outline-offset:1px}

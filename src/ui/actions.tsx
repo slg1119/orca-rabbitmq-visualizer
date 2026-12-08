@@ -1,6 +1,6 @@
 // Management controls: publish, get messages, purge/delete, add queue, close connection.
 // Every draft lives in a keyed memory atom, so auto refresh and hot reload never reset what was typed.
-import { atom, read, set, update, plugin, Stack, Row, Box, Heading, Text, Button, Input, Textarea, Switch, Select, Checkbox, Collapsible, Separator } from 'orca'
+import { atom, read, set, update, plugin, Stack, Row, Box, Heading, Text, Button, IconButton, Input, Textarea, Switch, Select, Checkbox, Collapsible, Separator } from 'orca'
 import {
   parseKeyValues, checkPublish, wholeNumberIn, publishSummary,
   MAX_PAYLOAD_BYTES, MAX_PEEK, type PayloadEncoding, type PeekResult, type PublishRequest
@@ -177,12 +177,13 @@ export function GetMessages({vhost,queue,ready}: {vhost:string;queue:string;read
   const {target,f,edit,id,remove,search,max,count,result,busy,get}=messageControls(vhost,queue)
   const advanced = !!read(searchExpanded)[target]
   return <KitBox className="d-message-section" gap="none">
-    <SectionHeader title="Get messages" aside={result ? `${result.messages.length} of ${ready ?? result.remaining} · ${read(peekModes)[target]?'acked':'requeued'}` : undefined}/>
+    {ready===undefined && <SectionHeader title="Get messages" aside={result ? `${result.messages.length} of ${ready ?? result.remaining} · ${read(peekModes)[target]?'acked':'requeued'}` : undefined}/>}
     <KitBox className="d-message-tools" direction="row" align="center" gap="xs" wrap>
-      <Text muted size="xs">Count</Text><KitBox className="d-count-field"><Input label="Messages" labelHidden value={f.count} maxLength={3} invalid={count === null} onChange={v => edit({count:v})} onSubmit={()=>{void get()}}/></KitBox>
+      <Text muted size="xs">Count</Text><KitBox className="d-count-field f1-count-stepper" direction="row" align="center" gap="none"><Input label="Messages" labelHidden value={f.count} maxLength={3} invalid={count === null} onChange={v => edit({count:v})} onSubmit={()=>{void get()}}/><KitBox className="f1-count-arrows" gap="none"><IconButton icon="collapse" label="Increase message count" size="xs" disabled={count===max} onPress={()=>edit({count:String(Math.min(max,(count??0)+1))})}/><IconButton icon="expand" label="Decrease message count" size="xs" disabled={count===1} onPress={()=>edit({count:String(Math.max(1,(count??2)-1))})}/></KitBox></KitBox>
       <KitBox className="d-peek-segment" direction="row" gap="none"><KitButton variant={!remove?'primary':'secondary'} onPress={()=>edit({mode:'requeue'})}>Peek</KitButton><KitButton variant={remove?'primary':'secondary'} onPress={()=>edit({mode:'remove'})}>Ack</KitButton></KitBox>
       <KitBox grow/><Button variant="ghost" size="sm" disabled={!result?.messages.length} onPress={()=>run('copy:'+target,async()=>{await navigator.clipboard.writeText(JSON.stringify(result?.messages ?? [],null,2));return true},()=>({tone:'success',text:'Copied messages.'}))}>Copy all</Button>
     </KitBox>
+    {ready!==undefined && result && <Text muted size="xs">{result.messages.length} of {ready} · {read(peekModes)[target]?'acked':'requeued'}</Text>}
     {remove && <Text tone="danger" size="xs">Destructive: messages you get are removed from the queue.</Text>}
     {advanced && <Checkbox label={`Fetch for search (up to ${MAX_SEARCH_FETCH})`} description="Requeue mode only" checked={search} disabled={remove} onChange={v=>edit({search:v})}/>}
     {search && <Text muted size="xs">Requeue sets the redelivered flag on every fetched message and may reorder the queue.</Text>}
