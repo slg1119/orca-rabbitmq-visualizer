@@ -101,12 +101,12 @@ RabbitMQ Visualizer는 브로커를 지금 일하는 곳으로 가져옵니다. 
 <td><img src="assets/screenshots/04-topology.png" alt="라우팅 트리와 dead-letter 체인"><p align="center"><sub><b>토폴로지와 dead-letter 체인</b></sub></p></td>
 </tr>
 <tr>
-<td><img src="assets/screenshots/05-dlq-watchlist.png" alt="감시 큐, 알림, x-death 헤더가 있는 DLQ"><p align="center"><sub><b>DLQ 재처리, 감시 큐, 알림</b></sub></p></td>
+<td><img src="assets/screenshots/05-dlq-watchlist.png" alt="감시 큐, 알림, x-death로 확인한 메시지 실패 원인"><p align="center"><sub><b>DLQ 재처리, 감시 큐, 알림</b></sub></p></td>
 <td><img src="assets/screenshots/06-mcp-agents.png" alt="MCP 도구와 에이전트 대화"><p align="center"><sub><b>에이전트용 MCP 도구</b></sub></p></td>
 </tr>
 </table>
 
-<sub>모든 스크린샷은 가상의 데모 브로커(<code>scripts/demo-broker.mjs</code>) 데이터입니다.</sub>
+<sub>모든 스크린샷은 가상 데이터를 사용합니다.</sub>
 
 ## 🚀 빠른 시작
 
@@ -320,7 +320,7 @@ orca plugin test .                        # 단위·패널 테스트
 
 **패널이 도는 방식**: Flow 캔버스를 그리려고 패널은 html 패널(`src/frame/index.html`)이지만, UI는 여전히 Orca components API로 작성되어 있습니다(`src/panel.tsx`, `src/ui/`). import map이 `orca`를 `src/frame/orca.ts`로 연결하는데, 이 파일은 그 API(atom, 컴포넌트 카탈로그, 워커 브리지)를 DOM에 그리는 작은 구현입니다. 같은 컴포넌트가 테스트에서는 그대로 `orca/testing`으로 돕니다. `orca plugin check`는 components 패널만 렌더링하므로 이제 이 패널은 렌더링하지 않습니다.
 
-**스토어 이미지**: v1.1.0까지의 스크린샷은 `scripts/shoot-showcase.sh`로 찍었습니다. 이 스크립트는 가상의 `scripts/demo-broker.mjs`를 상대로 `showcase-*` check 시나리오를 캡처합니다(`orca plugin shot --scenario`, components 패널 전용, macOS, 촬영하는 동안 Orca 창을 숨겼다가 항상 복원). `scripts/render-media.sh`는 `assets/src`의 HTML로 headless Chrome에서 `assets/icon.png`, `assets/cover.png`, `assets/screenshots/*.png`를 만듭니다.
+**스토어 이미지**: Node 22 이상과 JDK 21을 준비하고, 이 플러그인과 같은 UI가 포함된 RabbitMQ JetBrains 체크아웃에서 Playwright와 Chromium을 설치합니다. 체크아웃 위치가 스크립트의 기본 경로와 다르면 `JB_REPO`로 지정합니다. `node scripts/shoot-showcase.mjs`로 가상 데이터 전용 개발 서버의 화면을 `.orca/shots/showcase/`에 저장한 뒤, `scripts/render-media.sh`를 실행하면 headless Chrome이 `assets/src`의 HTML로 `assets/icon.png`, `assets/cover.png`, `assets/screenshots/*.png`를 만듭니다.
 
 <details>
 <summary><b>CLI에서 워커 요청 호출하기</b> (테스트용 큐에만 사용하세요)</summary>
@@ -364,8 +364,8 @@ src/client.ts          Management API 클라이언트
 src/mcp/               MCP 서버, 라우터, 도구
 src/profiles.ts        브로커 프로필; src/env-detect.ts  .env 감지
 src/topology-model.ts  라우팅 트리와 dead-letter 체인
-src/panel.check.ts     check 시나리오; src/showcase.ts  스토어 이미지용 시나리오
-scripts/               데모 브로커, 촬영·렌더링 스크립트
+src/panel.check.ts     check 시나리오
+scripts/               Flow 데모, 캡처 및 렌더링 스크립트
 assets/                아이콘, 커버, 스크린샷; assets/src/에 원본
 ```
 </details>

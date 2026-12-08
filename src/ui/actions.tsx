@@ -39,7 +39,7 @@ const selectedAction = atom<Record<string, string>>({})
 const queueDraft = atom<QueueDraft>('addQueueDraft', blankQueue)
 
 /**
- * Check scenarios only (src/showcase.ts): a replayed still frame cannot press Get or type a payload,
+ * Check scenarios only: a replayed still frame cannot press Get or type a payload,
  * so a scenario may seed these in-memory drafts and results here. Nothing in the plugin writes it.
  */
 export type CheckSeed = { publishDrafts?: Record<string, Partial<Draft>>; peekResults?: Record<string, PeekResult>; expandTopology?: boolean }

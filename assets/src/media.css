@@ -42,7 +42,6 @@ h1 { margin-top: 18px; font-size: 54px; line-height: 1.04; font-weight: 760; let
 .titlebar .dot { width: 12px; height: 12px; border-radius: 50%; background: #ff5f57; }
 .titlebar .dot:nth-child(2) { background: #febc2e; } .titlebar .dot:nth-child(3) { background: #28c840; }
 .titlebar .t { margin-left: 10px; flex: 1; text-align: center; padding-right: 60px; }
-.fade-bottom { -webkit-mask-image: linear-gradient(#000 82%, transparent 100%); }
 
 /* Panel slices: filled in by media.js from .orca/shots/showcase */
 .shot { position: relative; }
@@ -82,11 +81,6 @@ pre.code .ln { display: inline-block; width: 44px; text-align: right; padding-ri
 .card { position: absolute; border-radius: 14px; background: rgba(13,16,23,.94); border: 1px solid rgba(255,255,255,.10); overflow: hidden;
   box-shadow: 0 30px 80px -24px rgba(0,0,0,.85), 0 0 70px -12px rgba(139,92,255,.22); }
 .card-h { display: flex; align-items: center; gap: 8px; padding: 12px 16px; font-size: 12.5px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: #8790b0; border-bottom: 1px solid rgba(255,255,255,.06); }
-.note { position: absolute; z-index: 7; font-size: 14px; font-weight: 600; color: #fff; padding: 8px 12px; border-radius: 10px;
-  background: linear-gradient(135deg, rgba(139,92,255,.95), rgba(255,79,216,.9)); box-shadow: 0 12px 30px -8px rgba(139,92,255,.7); }
-.note::before { content: ""; position: absolute; width: 10px; height: 10px; background: inherit; transform: rotate(45deg); }
-.note.left::before { left: -4px; top: calc(50% - 5px); background: rgba(139,92,255,.95); }
-.note.right::before { right: -4px; top: calc(50% - 5px); background: rgba(255,79,216,.9); }
 
 .editor { position: relative; }
 .term { position: absolute; left: 0; right: 0; bottom: 0; height: 290px; background: #090b10; border-top: 1px solid rgba(255,255,255,.07); }
@@ -115,7 +109,6 @@ pre.code .ln { display: inline-block; width: 44px; text-align: right; padding-ri
 .chat th { text-align: left; font-weight: 500; color: #6b7391; padding: 8px 14px 6px; font-size: 11.5px; text-transform: uppercase; letter-spacing: .05em; }
 .chat td { padding: 6px 14px; border-top: 1px solid rgba(255,255,255,.04); }
 .chat th:not(:first-child), .chat td:not(:first-child) { text-align: right; }
-.chat tr.dl td { color: #fda4af; } .chat tr.dl em { font-style: normal; font-size: 10.5px; font-weight: 600; padding: 1px 5px; margin-left: 6px; border-radius: 4px; background: rgba(251,113,133,.15); }
 .chat pre { padding: 12px 14px; font: 13px/1.7 "SF Mono", ui-monospace, Menlo, monospace; color: #c9d0e8; }
 .chat .ai { font-size: 15.5px; line-height: 1.6; color: #d4d9ef; padding: 4px 2px; }
 .chat .ai b { color: #fff; } .chat .ai code { font: 13.5px "SF Mono", ui-monospace, Menlo, monospace; color: #c4b5fd; background: rgba(139,92,255,.14); padding: 1px 6px; border-radius: 5px; }

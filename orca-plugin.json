@@ -9,32 +9,32 @@
   "icon": "assets/icon.png",
   "cover": {
     "path": "assets/cover.png",
-    "alt": "RabbitMQ Visualizer title with a rabbit icon, the status bar item (1.2k msgs, DLQ 24) and stacked panels of a demo shop broker."
+    "alt": "RabbitMQ Visualizer cover with 2.9k messages and 46 dead letters in the status bar, plus overview, message inspection and dead-letter topology panels."
   },
   "screenshots": [
     {
       "path": "assets/screenshots/01-status-overview.png",
-      "alt": "Orca with the RabbitMQ panel overview (watched queues, totals), a trends card and the status bar item with its tooltip.",
+      "alt": "A mock Orca workspace showing the broker overview, alerts, watched queues and a status tooltip, with an hourly throughput chart alongside.",
       "caption": "Status bar and overview"
     },
     {
       "path": "assets/screenshots/02-queues-detail.png",
-      "alt": "The Queues table of a demo shop broker in the light theme, next to the orders.created queue detail with rates, consumers and bindings.",
+      "alt": "A light-theme queue list from a 19-queue demo broker alongside dark orders.created details with depth, rates, arguments and bindings.",
       "caption": "Queues and queue details"
     },
     {
       "path": "assets/screenshots/03-publish-inspect.png",
-      "alt": "The Publish message form filled with headers, properties and a JSON payload, beside Get messages showing a pretty-printed JSON order.",
+      "alt": "The orders.created Publish form with a saved template, headers, properties and a JSON payload, beside two requeued order messages.",
       "caption": "Publish and inspect messages"
     },
     {
       "path": "assets/screenshots/04-topology.png",
-      "alt": "The routing tree from exchanges through bindings to queues, and dead-letter chains with one DLQ holding 24 messages.",
+      "alt": "The Routing view with exchange bindings and the Dead letters view with chains and two DLQs holding 46 messages in total.",
       "caption": "Topology and dead-letter chains"
     },
     {
       "path": "assets/screenshots/05-dlq-watchlist.png",
-      "alt": "Watched queues and an alert for 24 dead-lettered messages, the status bar item, and the orders.created.dlq detail with x-death headers and Redrive messages.",
+      "alt": "Watched queues, the 46-dead-letter alert and the status bar beside jobs.dlq, showing redrive to jobs and recent failure reasons from x-death.",
       "caption": "DLQ redrive, watchlist and alerts"
     },
     {
