@@ -2,7 +2,7 @@
 // keeps the same content and interactions available in orca/testing.
 import * as orca from 'orca'
 import { atom, read, set, Box, Row, Text, IconButton, Button as CatalogButton, Badge as CatalogBadge, type OrcaNode } from 'orca'
-import { smoothPath } from './chart-path'
+import { niceChartScale, smoothPath } from './chart-path'
 
 export type KitTone = 'neutral' | 'accent' | 'success' | 'warning' | 'danger'
 type Press = () => unknown
@@ -53,9 +53,9 @@ export function AreaChart({ series, height = 100, axis, endpoint, showLegend = t
   // Keep the local data range in view. Constant series stay centred, rather
   // than touching the top edge; all series share the same scale.
   const pad = (max - min) * .1 || Math.max(1, Math.abs(max) * .05)
-  const bounds = { min: Math.max(0, min - pad), max: max + pad }
-  const precision = Math.max(0, Math.min(6, 1 - Math.floor(Math.log10(bounds.max-bounds.min))))
-  const tick = (v:number) => v.toLocaleString(undefined,{maximumFractionDigits:precision})
+  const scale = niceChartScale(values)
+  const bounds = yAxis ? scale : { min: Math.max(0, min - pad), max: max + pad }
+  const tick = (v:number) => v.toLocaleString(undefined,{maximumFractionDigits:Math.abs(v)>=10 ? 0 : 2})
   const chart = <Chart width={400} height={height} endpoint={endpoint} label={series.map(s => s.label).join(' / ') + ' trend'} paths={series.map((s, i) => {
       const p = smoothPath(s.values, 400, height, bounds)
       return { line: p.line, area: i === 0 ? p.area : undefined, tone: s.tone }
@@ -64,7 +64,7 @@ export function AreaChart({ series, height = 100, axis, endpoint, showLegend = t
     {showLegend && <Row wrap gap="md">{series.map(s => <KitBox className={`d-chart-legend d-chart-tone-${s.tone}`} direction="row" align="center" gap="xs"><Text size="xs">{s.label}</Text></KitBox>)}</Row>}
     {yAxis === 'top' && <KitBox className="f1-chart-top"><Text muted size="xs">{tick(bounds.max)}</Text></KitBox>}
     {yAxis ? <KitBox className={yAxis === true ? "f1-chart-layout" : undefined} direction="row">
-      {yAxis === true && <KitBox className="f1-chart-y" justify="between">{[bounds.max,(bounds.max+bounds.min)/2,bounds.min].map(v=><Text muted size="xs">{tick(v)}</Text>)}</KitBox>}
+      {yAxis === true && <KitBox className="f1-chart-y" justify="between">{scale.ticks.map(v=><Text muted size="xs">{tick(v)}</Text>)}</KitBox>}
       <KitBox className="f1-chart-plot" grow>{chart}
         {axis?.length ? <KitBox className="f1-chart-x" direction="row" justify="between" gap="xs">{axis.map(t => <Text muted size="xs">{t}</Text>)}</KitBox> : null}
       </KitBox>
