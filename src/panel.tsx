@@ -248,7 +248,7 @@ export default function Panel() {
     <Tab value="overview" label="Overview">
     {kind === 'overview' ? <Overview snapshot={s} queueHistory={read(queueHistory).queues} onOpen={(vhost,name)=>openTarget({kind:'queue',vhost,name})}/> : null}
     </Tab>
-    <Tab value="flow" label="Flow">{kind==='flow'?<FlowView/>:null}</Tab>
+    <Tab value="flow" label="Flow">{kind==='flow'?<FlowView onOpen={openTarget}/>:null}</Tab>
     <Tab value="queues" label="Queues">{kind==='queues' ? read(selectedQueue) ? <Stack gap="md"><Button variant="ghost" onPress={()=>navigate(()=>set(selectedQueue,null))}>← Queues</Button>{detail?<Stack gap="md">{isDeadLetter(detail.vhost,detail.name) ? <Stack gap="md">
       <DeathHeader vhost={detail.vhost} queue={detail.name} messages={detail.messages} consumers={detail.consumers} readOnly={ro}/>
       {!ro && <Stack gap="sm"><Redrive vhost={detail.vhost} queue={detail.name} onDone={refreshDeadLetter} defaultOpen/><MoveMessages vhost={detail.vhost} queue={detail.name} queues={read(snapshot).queues.filter(q=>q.vhost===detail.vhost).map(q=>q.name)} onDone={refreshDeadLetter}/><DeathReasons vhost={detail.vhost} queue={detail.name}/></Stack>}

@@ -257,7 +257,20 @@ html, body { margin: 0; background: var(--bg); color: var(--fg); font: 12.5px/1.
 .o-image.sz-xs { width: 32px; } .o-image.sz-sm { width: 64px; } .o-image.sz-md { width: 128px; } .o-image.sz-lg { width: 256px; } .o-image.sz-full { width: 100%; }
 
 /* the Flow tab hosts the canvas view (src/flow/view.ts) */
-.o-mount.flow-host { height: var(--flow-height, 520px); min-height: 320px; border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; position: relative; }
+/* Flow is a normal screen, not a boxed viewport within the panel. */
+.o-mount.flow-host { height:auto; min-height:0; border:0; border-radius:0; overflow:visible; }
+html:not(.light) .flow-host {
+  --d-surface-base: var(--orca-background, #141416);
+  --d-surface-raised: var(--orca-card, #1d1d21);
+  --d-surface-control: var(--orca-muted, #26262b);
+  --d-divider: var(--orca-border, #26262a);
+  --d-text-primary: var(--orca-foreground, #ededef);
+  --d-text-secondary: #a1a1a8;
+  --d-text-muted: #6e6e76;
+  --d-warning: var(--orca-warning, #f5b54a);
+  --d-danger: var(--orca-destructive, #ff6b81);
+  --d-success: var(--orca-success, #4cc38a);
+}
 
 @media (prefers-reduced-motion: reduce) {
   .o-progress-bar, .o-track, .o-track::after, .o-summary .o-icon, .o-tree-twisty .o-icon { transition: none; }
