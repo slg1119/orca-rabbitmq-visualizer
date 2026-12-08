@@ -56,6 +56,7 @@ export type QueueRow = {
 
 export type NodeRow = {
   name: string
+  uptimeMs?: number
   running: boolean
   memUsed: number
   memLimit: number
@@ -199,6 +200,7 @@ export type RawQueue = {
 }
 export type RawNode = {
   name?: string
+  uptime?: number
   running?: boolean
   mem_used?: number
   mem_limit?: number
@@ -299,6 +301,7 @@ export function summarize(
 
   const nodes: NodeRow[] = raw.nodes.map((n) => ({
     name: n.name ?? 'unknown',
+    ...(typeof n.uptime === 'number' && Number.isFinite(n.uptime) ? { uptimeMs: n.uptime } : {}),
     running: n.running !== false,
     memUsed: num(n.mem_used),
     memLimit: num(n.mem_limit),
