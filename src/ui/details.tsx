@@ -1,4 +1,4 @@
-import { atom, read, update, plugin, Heading, KeyValue, Text } from 'orca'
+import { atom, read, update, plugin, KeyValue, Text } from 'orca'
 import type { QueueDetail, ExchangeDetail } from '../console-model'
 import { formatBytes, formatRate, formatInt } from '../model'
 import { AreaChart, Badge, KitBox, ListRow, SectionHeader, MenuButton, Stat } from './kit'
@@ -9,7 +9,6 @@ import type { QueueSample } from './overview-model'
 import { StreamBrowser } from './stream'
 import { LiveTap } from './tap'
 import { QueueRates } from './rate-chart'
-const exchangeName = (name: string) => name || '(AMQP default)'
 const extras = atom<Record<string,string>>({})
 export function QueueBadges({detail:d, threshold}: {detail:QueueDetail; threshold?:number|null}) {
   const drift = queueShapeDrift(d.vhost, d.name)
@@ -69,27 +68,34 @@ export function QueueDetails({detail:d, samples = [], threshold, badgesInCrumb =
     })}{!d.bindings.length&&<Text muted>No bindings.</Text>}<AddBinding vhost={d.vhost} name={d.name} kind="queue" onDone={onTopologyChanged}/></KitBox>
   </KitBox>
 }
-export function ExchangeDetails({detail:d, findUsages = false, onTopologyChanged = () => {}, onDeleted = () => {}}: {detail:ExchangeDetail; findUsages?:boolean; onTopologyChanged?:()=>void; onDeleted?:()=>void}) {
+export function ExchangeBadges({detail:d, findUsages=false}: {detail:ExchangeDetail; findUsages?:boolean}) {
   const canDelete = !read(readOnly) && !exchangeNameProblem(d.name)
-  return <KitBox className="d-queue-detail" gap="none">
-    <KitBox className="d-detail-summary" gap="none">
-      <KitBox className="d-detail-title" direction="row" wrap align="center" gap="xs">
-        <Heading level={2}>{exchangeName(d.name)}</Heading><Badge>{d.type}</Badge><KitBox grow/><Text muted size="xs">{d.durable ? 'durable' : 'transient'}</Text>
-        {(findUsages || canDelete) && <MenuButton icon="more" id={'exchange-actions:'+JSON.stringify([d.vhost,d.name])} accessibleLabel="Exchange actions" items={[
-          ...(findUsages ? [{label:'Find in code',onPress:()=>plugin.request('ide.findUsages',{name:d.name}).catch(()=>{})}] : []),
-          ...(canDelete ? [{label:'Delete exchange',tone:'danger' as const,onPress:()=>openDeleteExchange(d.vhost,d.name)}] : [])
-        ]}/>}
-      </KitBox>
-      <Text muted size="xs">{formatRate(d.inRate)} in · {formatRate(d.outRate)} out</Text>
-    </KitBox>
+  return <KitBox className="f1-queue-badges f1-detail-badges" direction="row" align="center" gap="xs" wrap>
+    <Badge>{d.type}</Badge><Badge>{d.durable ? 'durable' : 'transient'}</Badge>
+    {(findUsages || canDelete) && <MenuButton icon="more" id={'exchange-actions:'+JSON.stringify([d.vhost,d.name])} accessibleLabel="Exchange actions" items={[
+      ...(findUsages ? [{label:'Find in code',onPress:()=>plugin.request('ide.findUsages',{name:d.name}).catch(()=>{})}] : []),
+      ...(canDelete ? [{label:'Delete exchange',tone:'danger' as const,onPress:()=>openDeleteExchange(d.vhost,d.name)}] : [])
+    ]}/>}
+  </KitBox>
+}
+export function ExchangeDetails({detail:d, onTopologyChanged = () => {}, onDeleted = () => {}}: {detail:ExchangeDetail; onTopologyChanged?:()=>void; onDeleted?:()=>void}) {
+  return <KitBox className="f1-exchange-detail" gap="none">
     <DeleteExchange vhost={d.vhost} name={d.name} onDone={onDeleted}/>
-    <KitBox gap="none"><SectionHeader title="Properties"/>
+    <KitBox className="f1-panel f1-exchange-properties" gap="sm">
+      <KitBox className="f1-exchange-rates" gap="xs">
+        <KitBox className="f1-rates-header" direction="row"><Text weight="semibold">Rates</Text></KitBox>
+        <KitBox className="f1-rate-legend f1-queue-rate-legend" direction="row" align="center" wrap gap="lg">
+          <KitBox className="d-chart-legend d-chart-tone-accent" direction="row" align="center" gap="xs"><Text muted size="xs">In</Text><Text weight="semibold">{formatRate(d.inRate)}</Text></KitBox>
+          <KitBox className="d-chart-legend d-chart-tone-neutral" direction="row" align="center" gap="xs"><Text muted size="xs">Out</Text><Text weight="semibold">{formatRate(d.outRate)}</Text></KitBox>
+        </KitBox>
+      </KitBox>
+      <SectionHeader title="Properties"/>
       <KitBox className="d-argument-list" gap="xs">{[
         {label:'Vhost',value:d.vhost},{label:'Auto delete',value:String(d.autoDelete)},{label:'Internal',value:String(d.internal)},
         {label:'Arguments',value:Object.keys(d.arguments).length ? JSON.stringify(d.arguments) : '—'}
-      ].map(({label,value})=><KitBox direction="row" justify="between" align="center" gap="sm"><Text muted>{label}</Text><KitBox className="d-mono"><Text>{value}</Text></KitBox></KitBox>)}</KitBox>
+      ].map(({label,value})=><KitBox gap="none"><Text muted>{label}</Text><KitBox className="d-mono"><Text>{value}</Text></KitBox></KitBox>)}</KitBox>
     </KitBox>
-    <KitBox className="d-binding-list" gap="none"><SectionHeader title="Bindings" aside={String(d.bindings.length)}/>
+    <KitBox className="d-binding-list f1-panel" gap="none"><SectionHeader title="Bindings" aside={<KitBox className="f1-count"><Text muted size="xs">{d.bindings.length}</Text></KitBox>}/>
       {d.bindings.map(b=><ListRow title={b.destination} badges={<Badge>{b.destinationType}</Badge>} meta={Object.keys(b.arguments).length?JSON.stringify(b.arguments):undefined} trailing={<KitBox direction="row" align="center"><KitBox className="d-mono"><Text>{b.routingKey}</Text></KitBox><Unbind vhost={d.vhost} binding={b} onDone={onTopologyChanged}/></KitBox>}/>)}
       {!d.bindings.length && <Text muted>No bindings.</Text>}
       <AddBinding vhost={d.vhost} name={d.name} kind="exchange" onDone={onTopologyChanged}/>

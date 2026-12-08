@@ -8,8 +8,10 @@ export type KitTone = 'neutral' | 'accent' | 'success' | 'warning' | 'danger'
 type Press = () => unknown
 type LayoutProps = Parameters<typeof Box>[0] & { className?: string; tooltip?: string; onRowPress?: Press; onMenuDismiss?: Press }
 type ChartProps = { width: number; height: number; paths: { line: string; area?: string; tone: KitTone }[]; label: string; compact?: boolean; endpoint?:boolean }
-const frame = orca as unknown as { KitBox?: (props: LayoutProps) => OrcaNode; ChartSvg?: (props: ChartProps) => OrcaNode }
+type DisclosureProps = Parameters<typeof orca.Collapsible>[0] & { titleIcon?: string }
+const frame = orca as unknown as { KitCollapsible?: (props: DisclosureProps) => OrcaNode; KitBox?: (props: LayoutProps) => OrcaNode; ChartSvg?: (props: ChartProps) => OrcaNode }
 export const KitBox = frame.KitBox ?? (({ className: _, tooltip: _tooltip, onRowPress: _row, onMenuDismiss: _menu, ...props }: LayoutProps) => <Box {...props}/>)
+export const KitCollapsible = frame.KitCollapsible ?? (({titleIcon: _, ...props}: DisclosureProps) => <orca.Collapsible {...props}/>)
 function Chart(props: ChartProps) {
   return frame.ChartSvg ? <frame.ChartSvg {...props}/> : <Text size="xs" muted>{props.label}</Text>
 }

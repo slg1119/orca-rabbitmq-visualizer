@@ -10,7 +10,7 @@ import { disarm, run, StatusLine, Problems, TwoStep, isBusy, setStatus } from '.
 import { Templates, RecentPublishes, rememberPublish } from './templates'
 import { MessageResults } from './message-search'
 import { resetMessageCompare } from './message-open'
-import { KitBox, SectionHeader, MenuButton, Button as KitButton } from './kit'
+import { KitBox, KitCollapsible, SectionHeader, MenuButton, Button as KitButton } from './kit'
 import { observe, driftOf, type ShapeStore } from '../schema-model'
 import { PublishFromFile } from './replay'
 import { Redrive, loadRedriveTargets } from './redrive'
@@ -107,7 +107,7 @@ export function PublishForm({ vhost, exchange, queue, onDone }: PublishProps) {
     }
     return sendFields(f, again.request)
   }
-  return <Collapsible title="Publish message" defaultOpen>
+  return <KitCollapsible titleIcon={queue === undefined ? "upload" : undefined} title="Publish message" description={queue === undefined ? "Routing key, headers, payload" : undefined} defaultOpen={queue !== undefined}>
     <Stack gap="sm">
       <Templates target={storeKey} fields={fields} onLoad={load}/>
       <Separator/>
@@ -130,7 +130,7 @@ export function PublishForm({ vhost, exchange, queue, onDone }: PublishProps) {
       <PublishFromFile vhost={vhost} exchange={exchange} queue={queue} onDone={onDone}/>
       <RecentPublishes target={storeKey} onLoad={load} onResend={read(readOnly) ? undefined : resend} busy={busy}/>
     </Stack>
-  </Collapsible>
+  </KitCollapsible>
 }
 
 function setBlocked(id: string, blockers: string[]) {
