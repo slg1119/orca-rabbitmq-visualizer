@@ -67,8 +67,12 @@ export function ExchangeDetails({detail:d, findUsages = false, onTopologyChanged
       <Text muted size="xs">{formatRate(d.inRate)} in · {formatRate(d.outRate)} out</Text>
     </KitBox>
     <DeleteExchange vhost={d.vhost} name={d.name} onDone={onDeleted}/>
-    <SectionHeader title="Properties"/>
-    <KeyValue items={[{label:'Vhost',value:d.vhost},{label:'Auto delete',value:d.autoDelete},{label:'Internal',value:d.internal},{label:'Arguments',value:JSON.stringify(d.arguments)}]}/>
+    <KitBox gap="none"><SectionHeader title="Properties"/>
+      <KitBox className="d-argument-list" gap="xs">{[
+        {label:'Vhost',value:d.vhost},{label:'Auto delete',value:String(d.autoDelete)},{label:'Internal',value:String(d.internal)},
+        {label:'Arguments',value:Object.keys(d.arguments).length ? JSON.stringify(d.arguments) : '—'}
+      ].map(({label,value})=><KitBox direction="row" justify="between" align="center" gap="sm"><Text muted>{label}</Text><KitBox className="d-mono"><Text>{value}</Text></KitBox></KitBox>)}</KitBox>
+    </KitBox>
     <KitBox className="d-binding-list" gap="none"><SectionHeader title="Bindings" aside={String(d.bindings.length)}/>
       {d.bindings.map(b=><ListRow title={b.destination} badges={<Badge>{b.destinationType}</Badge>} meta={Object.keys(b.arguments).length?JSON.stringify(b.arguments):undefined} trailing={<KitBox direction="row" align="center"><KitBox className="d-mono"><Text>{b.routingKey}</Text></KitBox><Unbind vhost={d.vhost} binding={b} onDone={onTopologyChanged}/></KitBox>}/>)}
       {!d.bindings.length && <Text muted>No bindings.</Text>}
