@@ -1,6 +1,6 @@
 import { assert, test } from 'orca/testing'
 import type { FlowEdge, FlowNode } from '../flow-model'
-import { computeLayout, compact, ease, edgeWidth, hitEdge, hitNode, orderColumns, particleDensity, pointAt, visibleGraph, ParticleField, MAX_PARTICLES, PARTICLE_SPEED } from './layout'
+import { computeLayout, wrapLabel, compact, ease, edgeWidth, hitEdge, hitNode, orderColumns, particleDensity, pointAt, visibleGraph, ParticleField, MAX_PARTICLES, PARTICLE_SPEED } from './layout'
 import { demoGraph } from './fixtures'
 
 const n = (id: string, kind: FlowNode['kind'], extra: Partial<FlowNode> = {}): FlowNode => ({ id, kind, label: id, ...extra })
@@ -15,7 +15,7 @@ test('density grows with log(rate), speed is constant, width is capped', () => {
   assert.equal(PARTICLE_SPEED, 70)
 })
 
-test('columns run left to right by kind; empty kinds take no column', () => {
+test('columns run left to right by kind; empty kinds retain their headers', () => {
   const g = demoGraph(3)
   const layout = computeLayout(g.nodes, g.edges, 640)
   assert.deepEqual(layout.columns.map(c => c.kind), ['producer', 'exchange', 'queue', 'consumer'])
@@ -24,7 +24,7 @@ test('columns run left to right by kind; empty kinds take no column', () => {
   assert.ok(layout.columns.at(-1)!.x + layout.columns.at(-1)!.w <= 640)
   for (const e of layout.edges) assert.ok(e.length > 0)
   const two = computeLayout([n('x:/|a', 'exchange'), n('q:/|b', 'queue')], [{ from: 'x:/|a', to: 'q:/|b', rate: 1, kind: 'route' }], 400)
-  assert.deepEqual(two.columns.map(c => c.kind), ['exchange', 'queue'])
+  assert.deepEqual(two.columns.map(c => c.kind), ['producer', 'exchange', 'queue', 'consumer'])
 })
 
 test('order is sticky: kept nodes keep their slots, a newcomer lands next to its neighbour', () => {
@@ -90,7 +90,7 @@ test('columns top-align even when queues are much taller', () => {
   const layout = computeLayout([n('p', 'producer'), n('q1', 'queue', { depth: 1000 }), n('q2', 'queue'), n('q3', 'queue'), n('c', 'consumer')], [], 800)
   assert.equal(layout.boxes.get('p')?.y, layout.boxes.get('q1')?.y)
   assert.equal(layout.boxes.get('c')?.y, layout.boxes.get('q1')?.y)
-  assert.equal(layout.boxes.get('q1')?.h, 30)
+  assert.equal(layout.boxes.get('q1')?.h, 32)
 })
 
 test('all expanded group members are adjacent and indented with no extra rows', () => {
@@ -110,8 +110,28 @@ test('all expanded group members are adjacent and indented with no extra rows', 
   const member = expanded.boxes.get('q1')!
   const member2 = expanded.boxes.get('q2')!
   assert.equal(member.x - header.x, 14)
-  assert.equal(member.h, 30)
-  assert.equal(member2.y, member.y + member.h + 6)
-  assert.equal(expanded.boxes.get('plain')!.y, member2.y + member2.h + 6)
+  assert.equal(member.h, 24)
+  assert.equal(member2.y, member.y + member.h + 4)
+  assert.equal(expanded.boxes.get('plain')!.y, member2.y + member2.h + 8)
   assert.equal(expanded.boxes.size, nodes.length)
+})
+
+test('Design D gives queues the widest column and wraps application names', () => {
+  const layout = computeLayout([
+    n('p', 'producer', {label:'inventory-service'}),
+    n('x', 'exchange', {label:'orders'}),
+    n('q', 'queue', {label:'orders.created'}),
+    n('c', 'consumer', {label:'fulfillment-worker'})
+  ], [], 420)
+  assert.deepEqual(layout.columns.map(c => [c.x,c.w]), [[0,66],[96,62],[188,150],[364,56]])
+  assert.ok(layout.boxes.get('p')!.h > 32)
+  assert.ok(layout.boxes.get('c')!.h > 32)
+  assert.equal(layout.boxes.get('x')!.h, 32)
+})
+
+test('flow names wrap at punctuation and expose ellipsis only beyond three lines', () => {
+  const measure = (s:string) => s.length * 5
+  assert.deepEqual(wrapLabel('inventory-service', 50, measure), ['inventory-', 'service'])
+  assert.deepEqual(wrapLabel('fulfillment-worker', 45, measure), ['fulfillme','nt-worker'])
+  assert.ok(wrapLabel('a'.repeat(40), 45, measure).at(-1)!.endsWith('…'))
 })

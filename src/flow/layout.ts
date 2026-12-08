@@ -12,8 +12,6 @@ export const PARTICLE_SPEED = 70
 export const MAX_PARTICLES = 600
 const SAMPLES = 24
 const HEADER = 26
-const PAD = 8
-const ROW_GAP = 6
 
 export type Box = { id: string; kind: FlowNodeKind; x: number; y: number; w: number; h: number }
 export type EdgeGeom = {
@@ -142,42 +140,82 @@ export function orderColumns(nodes: readonly FlowNode[], edges: readonly FlowEdg
   return out
 }
 
+/** Wrap names at punctuation when possible and reserve up to three lines; the hover tooltip
+ * always exposes the complete value, including names exceeding the card's bounded height. */
+export function wrapLabel(label: string, width: number, measure: (s: string) => number): string[] {
+  const lines: string[] = []
+  let rest = label
+  while (rest && lines.length < 3) {
+    let count = rest.length
+    while (count > 1 && measure(rest.slice(0, count)) > width) count--
+    if (count < rest.length && lines.length < 2) {
+      const breakAt = Math.max(rest.lastIndexOf('-', count - 1), rest.lastIndexOf('.', count - 1), rest.lastIndexOf(' ', count - 1))
+      if (breakAt >= Math.floor(count / 2)) count = breakAt + 1
+    }
+    if (lines.length === 2 && count < rest.length) {
+      while (count > 0 && measure(rest.slice(0, count) + '…') > width) count--
+      lines.push(rest.slice(0, count) + '…')
+      break
+    }
+    lines.push(rest.slice(0,count))
+    rest = rest.slice(count)
+  }
+  return lines
+}
+
 /** Places every node and samples every edge for a canvas `width` px wide. */
-export function computeLayout(nodes: readonly FlowNode[], edges: readonly FlowEdge[], width: number, previous?: Order | null): Layout {
+export function computeLayout(nodes: readonly FlowNode[], edges: readonly FlowEdge[], width: number, previous?: Order | null, measure = (s: string) => s.length * 5.7): Layout {
   const order = orderColumns(nodes, edges, previous)
-  const kinds = KINDS.filter(k => order[k].length)
-  const cols = Math.max(1, kinds.length)
-  const colW = Math.max(60, (width - PAD * 2) / cols)
-  const gap = Math.max(22, Math.min(80, colW * 0.32))
-  const w = Math.max(44, cols === 1 ? Math.min(colW, 260) : colW - gap * (cols - 1) / cols)
-  const twoLine = w >= 96
-  const baseH = twoLine ? 30 : 20
   const byId = new Map(nodes.map(n => [n.id, n]))
   const boxes = new Map<string, Box>()
-  let content = 0
-  const columns: Layout['columns'] = []
-  // Columns spread so the first starts at PAD and the last ends at width - PAD.
-  const step = cols > 1 ? (width - PAD * 2 - w) / (cols - 1) : 0
-  kinds.forEach((k, ci) => {
-    const x = cols > 1 ? PAD + ci * step : (width - w) / 2
-    columns.push({ kind: k, x, w, count: order[k].length })
-    let y = HEADER
-    const ids = order[k]
-    for (let i = 0; i < ids.length; i++) {
-      const id = ids[i], node = byId.get(id)!
-      const h = k === 'queue' ? 30 : baseH + depthGrowth(node.depth)
-      const indent = node.groupId ? Math.min(14, w / 4) : 0
-      boxes.set(id, { id, kind: k, x: x + indent, y, w: w - indent, h })
-      y += h + ROW_GAP
+  const scale = width / 420
+  const geometry = { producer: [0, 66], exchange: [96, 62], queue: [188, 150], consumer: [364, 56] }
+  const columns: Layout['columns'] = KINDS.map(kind => ({
+    kind, x: geometry[kind][0] * scale, w: geometry[kind][1] * scale, count: order[kind].length
+  }))
+  let content = HEADER
+  const place = (id: string, y: number, h: number, indent = 0) => {
+    const n = byId.get(id)!
+    const c = columns.find(c => c.kind === n.kind)!
+    boxes.set(id, { id, kind: n.kind, x: c.x + indent, y, w: c.w - indent, h })
+    content = Math.max(content, y + h)
+  }
+  let y = HEADER
+  for (const [index, id] of order.queue.entries()) {
+    const n = byId.get(id)!
+    const h = n.group ? 38 : n.groupId ? 24 : 32
+    place(id, y, h, n.groupId ? 14 : 0)
+    y += h + (n.group && n.group.members.some(m => m.shown) ? 4 : n.groupId && byId.get(order.queue[index + 1])?.groupId === n.groupId ? 4 : 8)
+  }
+  // Align exchanges/consumers with their connected queue, then producers with exchanges.
+  // Primary routing cards take precedence over DLX-only cards when sharing an anchor.
+  for (const kind of ['exchange', 'consumer', 'producer'] as const) {
+    const desired = order[kind].map(id => {
+      const linked = edges.flatMap(e => {
+        const other = e.from === id ? e.to : e.to === id ? e.from : ''
+        const b = boxes.get(other)
+        return b && (kind === 'producer' ? b.kind === 'exchange' : b.kind === 'queue') ? [{ y: b.y + b.h / 2, rate: Math.max(e.rate, .01) }] : []
+      })
+      const primary = edges.some(e => e.kind !== 'deadletter' && (e.from === id || e.to === id))
+      const centre = linked.length ? kind === 'producer' ? Math.min(...linked.map(l => l.y)) : linked.reduce((sum, l) => sum + l.y * l.rate, 0) / linked.reduce((sum, l) => sum + l.rate, 0) : Infinity
+      return { id, centre, primary }
+    }).sort((a, b) => Math.abs(a.centre - b.centre) < 1 ? Number(b.primary) - Number(a.primary) : a.centre - b.centre)
+    let bottom = HEADER - 6
+    for (const item of desired) {
+      const c = columns.find(c => c.kind === kind)!
+      const label = byId.get(item.id)!.label
+      const h = 32 + 12 * Math.max(0, wrapLabel(label, c.w - 12, measure).length - 1)
+      const top = Math.max(bottom + 6, Number.isFinite(item.centre) ? item.centre - h / 2 : HEADER)
+      place(item.id, top, h)
+      bottom = top + h
     }
-    content = Math.max(content, y - HEADER - ROW_GAP)
-  })
+  }
   const geoms: EdgeGeom[] = []
   for (const e of edges) {
     const a = boxes.get(e.from), b = boxes.get(e.to)
     if (a && b) geoms.push(edgeGeometry(e, a, b))
   }
-  return { width, height: HEADER + content + PAD * 3, boxes, edges: geoms, order, columns, twoLine }
+  return { width, height: content + 8, boxes, edges: geoms, order, columns, twoLine: true }
 }
 
 /** Forward edges leave a right side for a left side; same-column and backward edges bow outwards. */
