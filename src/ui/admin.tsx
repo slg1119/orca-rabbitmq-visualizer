@@ -90,10 +90,20 @@ function vhostMeta(name: string) {
   return [plural(topology.queues.filter(q=>q.vhost === name).length,'queue'), plural(topology.exchanges.filter(e=>e.vhost === name).length,'exchange')].join(' · ')
 }
 function userScope(name: string) {
-  const permissions = read(results).permissions
+  const { permissions, vhosts } = read(results)
   if (!permissions || permissions.denied) return ''
-  const rows = permissions.rows.filter(r=>r.user === name)
-  return rows.map(r=>String(r.vhost ?? '')).filter(Boolean).join(' · ')
+  const rows = permissions.rows.filter(r => r.user === name && typeof r.vhost === 'string' && r.vhost !== '')
+  const names = [...new Set(rows.map(r => String(r.vhost)))].sort((a, b) => a.localeCompare(b))
+  if (names.length === 1) {
+    const access = (['configure', 'write', 'read'] as const).filter(key =>
+      rows.some(row => typeof row[key] === 'string' && row[key] !== ''))
+    return [names[0], access.join(' ')].filter(Boolean).join(' · ')
+  }
+  const known = vhosts && !vhosts.denied
+    ? [...new Set(vhosts.rows.map(row => String(row.name ?? '')).filter(Boolean))]
+    : []
+  if (names.length > 1 && known.length === names.length && known.every(vhost => names.includes(vhost))) return 'all vhosts'
+  return names.join(', ')
 }
 function policyDefinition(value: unknown) {
   const raw = String(value ?? '')

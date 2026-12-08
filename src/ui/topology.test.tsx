@@ -83,3 +83,39 @@ test('Admin tab lists users without password fields and shows a Callout when den
     assert.deepEqual(view.refusals, [])
   } finally { await view.unmount() }
 })
+
+test('Admin user rows summarize permission vhosts and non-empty patterns', async () => {
+  const view = await mount(panel, { host: host({
+    vhosts: { section: 'vhosts', rows: [{ name: '/' }, { name: 'staging' }, { name: 'events' }] },
+    users: { section: 'users', rows: ['admin', 'monitoring', 'app-orders', 'app-events', 'subset', 'unassigned'].map(name => ({ name, tags: '(none)' })) },
+    permissions: { section: 'permissions', rows: [
+      ...['/', 'staging', 'events'].map(vhost => ({ user: 'admin', vhost, configure: '.*', write: '.*', read: '.*' })),
+      { user: 'monitoring', vhost: '/', configure: '', write: '', read: '' },
+      { user: 'app-orders', vhost: '/', configure: '^orders', write: '^orders', read: '^orders' },
+      { user: 'app-events', vhost: '/', configure: '', write: '^events', read: '^events' },
+      { user: 'subset', vhost: 'staging', configure: '', write: '', read: '.*' },
+      { user: 'subset', vhost: 'events', configure: '', write: '', read: '.*' }
+    ] }
+  }), persisted: { plugin: { activeTab: 'admin' } } })
+  try {
+    for (const summary of ['all vhosts', '/', '/ · configure write read', '/ · write read', 'events, staging']) {
+      assert.ok(view.find({ type: 'Text', text: summary }), summary)
+    }
+    assert.ok(view.find({ text: 'unassigned' }))
+    assert.deepEqual(view.errors, [])
+    assert.deepEqual(view.refusals, [])
+  } finally { await view.unmount() }
+})
+
+test('Admin access summary does not claim all vhosts when vhost listing is denied', async () => {
+  const view = await mount(panel, { host: host({
+    vhosts: { section: 'vhosts', rows: [], denied: 'Unauthorized' },
+    users: { section: 'users', rows: [{ name: 'app', tags: '(none)' }] },
+    permissions: { section: 'permissions', rows: ['/', 'staging'].map(vhost => ({ user: 'app', vhost, configure: '', write: '.*', read: '.*' })) }
+  }), persisted: { plugin: { activeTab: 'admin' } } })
+  try {
+    assert.ok(view.find({ text: '/, staging' }))
+    assert.equal(view.find({ text: 'all vhosts' }), null)
+    assert.deepEqual(view.errors, [])
+  } finally { await view.unmount() }
+})

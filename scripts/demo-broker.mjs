@@ -86,6 +86,12 @@ const vhosts = ['/', 'staging'].map(name => {
   return { name, messages: rows.reduce((n,q)=>n+q.messages,0), messages_ready: rows.reduce((n,q)=>n+q.messages_ready,0), messages_unacknowledged: rows.reduce((n,q)=>n+q.messages_unacknowledged,0), default_queue_type: 'classic' }
 })
 const users = [{ name: 'admin', tags: ['administrator'] }, { name: 'monitoring', tags: ['monitoring'] }, { name: 'app-orders', tags: [] }, { name: 'app-events', tags: [] }, { name: 'guest', tags: ['administrator'] }]
+const permissions = [
+  ...vhosts.map(v => ({ user: 'admin', vhost: v.name, configure: '.*', write: '.*', read: '.*' })),
+  { user: 'monitoring', vhost: '/', configure: '', write: '', read: '' },
+  { user: 'app-orders', vhost: '/', configure: '^orders', write: '^orders', read: '^orders' },
+  { user: 'app-events', vhost: '/', configure: '', write: '^events', read: '^events' }
+]
 const policies = [{ name: 'orders-dlx', vhost: '/', pattern: '^orders\\.', 'apply-to': 'queues', priority: 0, definition: { 'dead-letter-exchange': 'dlx', 'max-length': 10000 } }, { name: 'dlq-ttl', vhost: '/', pattern: '\\.dlq$', 'apply-to': 'queues', priority: 0, definition: { 'message-ttl': 604800000 } }]
 const routes = {
   '/api/overview': () => overview,
@@ -96,6 +102,7 @@ const routes = {
   '/api/channels': () => channels,
   '/api/vhosts': () => vhosts,
   '/api/users': () => users,
+  '/api/permissions': () => permissions,
   '/api/policies': () => policies
 }
 

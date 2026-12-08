@@ -637,3 +637,5 @@ html, body { font: 13px/1.45 Inter, system-ui, sans-serif; font-feature-settings
 .d-admin-section-users .d-list-trailing .o-text, .d-admin-section-policies .d-list-trailing .o-text { font-size: 12px; }
 .d-admin-settings .d-badge .o-badge.t-success { color: var(--d-text-muted); }
 .d-admin-settings .d-list-main > .o-text { font-size: 12px; }
+.d-admin-section-users .d-list-trailing { max-width: 60%; min-width: 0; }
+.d-admin-section-users .d-list-trailing .o-text { overflow-wrap: anywhere; text-align: right; }
