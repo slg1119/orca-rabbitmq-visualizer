@@ -19,11 +19,15 @@ export function loadDeathSummary(vhost: string, queue: string) {
   })
 }
 
-export function DeathHeader({vhost, queue, messages, consumers, readOnly, actions}: {actions?:import('orca').OrcaNode;vhost:string; queue:string; messages:number; consumers:number; readOnly?:boolean}) {
+export function DeathBadges({consumers, actions}: {consumers:number; actions?:import('orca').OrcaNode}) {
+  return <KitBox className="f1-queue-badges f1-detail-badges" direction="row" align="center" gap="xs" wrap>
+    <Badge tone="danger">DLQ</Badge><Badge>{consumers ? consumers + ' consumers' : 'no consumers'}</Badge>{actions}
+  </KitBox>
+}
+export function DeathHeader({vhost, queue, messages, readOnly}: {vhost:string; queue:string; messages:number; readOnly?:boolean}) {
   const summary = readOnly ? undefined : read(summaries)[JSON.stringify([vhost, queue])]
   const age = (time:number) => { const minutes=Math.max(0,Math.floor((Date.now()-time)/60000)); return minutes>=60 ? Math.floor(minutes/60)+" h" : minutes+" min" }
   return <KitBox className="d-death-header" gap="none">
-    <KitBox direction="row" align="center" gap="xs"><KitBox className="d-death-title"><Text weight="semibold">{queue}</Text></KitBox><Badge tone="danger">DLQ</Badge><KitBox grow/><Text muted size="xs">{consumers ? consumers + ' consumers' : 'no consumers'}</Text>{actions}</KitBox>
     <KitBox className="d-death-bigline" direction="row" align="center" gap="sm"><KitBox className="d-death-count"><Text weight="semibold">{messages}</Text></KitBox><Text weight="semibold">dead letters</Text></KitBox>
     {(summary?.oldest != null || summary?.newest != null) && <KitBox className="f1-death-ages"><Text muted>{summary?.oldest != null ? 'Oldest ' + age(summary.oldest) + ' ago' : ''}{summary?.newest != null ? (summary.oldest != null ? ' · newest ' : 'Newest ') + age(summary.newest) + ' ago' : ''}</Text></KitBox>}
   </KitBox>

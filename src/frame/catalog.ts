@@ -38,6 +38,7 @@ const ICONS: Record<string, string> = {
   'open-external': 'M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6',
   copy: 'M9 9h11v11H9zM5 15H4V4h11v1',
   download: 'M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3',
+  eye: 'M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12ZM15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z',
   upload: 'M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12',
   play: 'M6 3l14 9-14 9V3z', pause: 'M6 4h4v16H6zM14 4h4v16h-4z', stop: 'M5 5h14v14H5z',
   more: 'M5 12h.01M12 12h.01M19 12h.01', expand: 'm6 9 6 6 6-6', collapse: 'm18 15-6-6-6 6', next: 'm9 18 6-6-6-6',
@@ -306,14 +307,16 @@ export function ListItem({ title, description, icon, current, disabled, onPress,
 // ---------------------------------------------------------------------------
 // Disclosure
 
-export function Collapsible({ title, description, open, defaultOpen, disabled, onChange, children }: WithChildren & { title: string; description?: string; open?: boolean; defaultOpen?: boolean; disabled?: boolean; onChange?: (open: boolean) => void }) {
+export function Collapsible({ title, description, open, defaultOpen, disabled, onChange, children, titleIcon }: WithChildren & { title: string; description?: string; open?: boolean; defaultOpen?: boolean; disabled?: boolean; onChange?: (open: boolean) => void; titleIcon?: string }) {
   return h('details', {
     class: cx('o-collapsible', disabled && 'disabled'), ...(open !== undefined ? { open } : { init: { open: !!defaultOpen } }),
     onToggle: (e: Event) => onChange?.((e.target as HTMLDetailsElement).open)
   },
-    h('summary', { class: 'o-summary', onClick: (e: Event) => { if (disabled) e.preventDefault() } }, Icon({ name: 'next', size: 12 }), h('span', { class: 'w-medium' }, title), description ? h('span', { class: 'o-muted o-xs' }, description) : null),
+    h('summary', { class: 'o-summary', onClick: (e: Event) => { if (disabled) e.preventDefault() } }, Icon({ name: 'next', size: 12 }), titleIcon ? h('span', { class: 'f1-disclosure-icon', 'aria-hidden': 'true' }, Icon({ name: titleIcon, size: 16 })) : null, h('span', { class: 'w-medium' }, title), description ? h('span', { class: 'o-muted o-xs' }, description) : null),
     h('div', { class: 'o-collapsible-body o-stack g-sm ai-auto' }, children))
 }
+
+export const KitCollapsible = Collapsible
 
 type TabProps = WithChildren & { value: string; label: string; icon?: string; disabled?: boolean }
 export function Tab(_: TabProps): VNode | null { return null }
