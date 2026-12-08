@@ -16,16 +16,17 @@
 .d-queues-head .o-text,.d-resource-screen .d-resource-header .o-btn,.d-resource-screen .d-resource-header .o-text {font-size:11.5px;color:var(--muted)}
 .d-resource-screen .d-resource-header .d-menu > .o-btn {border:0;background:none;border-radius:4px;padding:0;height:auto}
 .d-resource-screen .d-resource-header .d-menu > .o-btn:hover {text-decoration:underline}
-.d-queues-list .f1-list-queue-row {padding:3px 0 5px!important}
-.d-queues-list .f1-list-queue-row .d-list-row {padding:3px 0!important;min-height:0;gap:6px!important;align-items:start}
+.d-queues-list .f1-list-queue-row {padding:10px 0 0!important}
+.d-queues-list .f1-list-queue-row .d-list-row {padding:0!important;min-height:0;align-items:start}
 .d-queues-list .d-list-main > .o-text,.d-resource-screen .d-resource-row .d-list-main > .o-text {font-size:11.5px;color:var(--muted);line-height:1.4}
 .d-queues-list .d-list-title > .o-btn,.d-resource-screen .d-resource-row .d-list-title > :is(.o-btn,.o-text) {font-weight:600;color:var(--fg)}
 .d-queues-list .d-list-title .o-row {gap:4px!important}
+.d-queues-list .d-list-title,.d-queues-list .d-list-trailing {min-height:20px;align-self:center}
 .d-queues-list .d-list-trailing > .o-row {gap:4px!important;align-items:center}
 .d-queues-list .d-queue-number {width:auto;min-width:25px}
 .d-queues-list .f1-list-queue-row .d-queue-number .o-text {font-size:15px}
 .d-queues-list .f1-depth-trend .o-text {font-size:9px}
-.d-queues-list .f1-depth-meter {margin-top:2px}
+.d-queues-list .f1-depth-meter {margin-top:6px!important}
 .d-queues-list .d-thin-bar .o-progress,.d-resource-screen .d-thin-bar .o-progress {background:var(--surface)}
 .d-queues-list .f1-list-queue-row.danger .d-thin-bar .o-progress-bar {background:var(--danger)}
 .d-queues-list .f1-list-queue-row.neutral .d-queue-number .o-text:not(.o-muted) {color:var(--fg)}
@@ -34,6 +35,7 @@
 .d-queues-list .d-row-menu .o-btn {background:transparent;border:0;width:20px;height:20px}
 .d-queues-list .d-row-menu .o-btn:hover {background:var(--surface)}
 .f1-list-footer {border-top:1px solid var(--border);margin-top:6px;padding:9px 0!important;gap:8px!important}
+.d-queues-list .f1-list-footer {margin-top:10px}
 .d-queues-list .f1-list-footer > .o-stack {flex-basis:100%}
 .f1-list-footer > .o-row > .o-btn {padding:0;height:22px;font-size:12px}
 .d-resource-screen .d-resource-list {--resource-tracks:52px 50px 50px}

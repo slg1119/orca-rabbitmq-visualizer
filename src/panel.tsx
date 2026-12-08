@@ -254,7 +254,7 @@ export default function Panel() {
   }
   const listTable = <ResourceList kind={kind} list={list} busy={read(busy)} sort={read(listSort)} onSort={v=>set(listSort,v)} onPick={pickable?onListSelection:undefined} selected={read(selectedConnection)} selectedContent={pickedConnection?<CloseConnection name={pickedConnection.name} label={pickedConnection.client || pickedConnection.name} onDone={()=>{set(selectedConnection,null);reload()}}/>:undefined} footer={kind==='exchanges'&&!ro?<AddExchange onDone={topologyChanged}/>:undefined}/>
   const overflowTabs = {
-    connections: <Tab value="connections" label="Connections">{kind==='connections'?<Stack gap="md">{listTable}{!pickedConnection && !ro && connectionRows.length?<Text muted size="xs">Select a connection to close it.</Text>:null}</Stack>:null}</Tab>,
+    connections: <Tab value="connections" label="Connections">{kind==='connections'?listTable:null}</Tab>,
     channels: <Tab value="channels" label="Channels">{kind==='channels'?listTable:null}</Tab>,
     cluster: <Tab value="cluster" label="Cluster">{kind==='cluster'?<ClusterView data={read(clusterData)} failed={!!read(issue)}/>:null}</Tab>,
     admin: <Tab value="admin" label="Admin">{kind==='admin'?<AdminView profileReadOnly={!!s.profile && s.profile.kind !== "default"}/>:null}</Tab>

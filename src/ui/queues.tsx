@@ -58,8 +58,10 @@ export function QueuesList({ snapshot: s, history, onOpen, footer }: {
         const samples = history[q.key] ?? []
         const trend = samples.length > 1 ? Math.sign(samples.at(-1)!.messages - samples[0].messages) : 0
         const meta = q.isDlq ? 'dead letters' : [formatRate(q.publishRate)+' in', formatRate(q.deliverRate)+' out', plural(q.consumers,'consumer')].join(' · ')
-        return <KitBox className={`f1-depth-row f1-list-queue-row ${tone}`}><ListRow title={q.name} meta={[meta, !q.messages && (q.isDlq || isIdle) ? 'empty' : '', q.vhost === '/' ? '' : q.vhost, drainText(samples,s.fetchedAt)].filter(Boolean).join(' · ')}
-          badges={<Row gap="xs" wrap>{threshold !== null && <Badge tone="warning">over {formatInt(threshold)}</Badge>}{q.isDlq && <Badge tone={q.messages > 0 ? "danger" : "neutral"}>DLQ</Badge>}{isIdle && <Badge>idle</Badge>}</Row>}
+        const empty = !q.messages && (q.isDlq || isIdle)
+        const drain = drainText(samples,s.fetchedAt)
+        return <KitBox className={`f1-depth-row f1-list-queue-row ${tone}`}><ListRow title={q.name} meta={[meta, empty ? 'empty' : '', q.vhost === '/' ? '' : q.vhost, empty && drain === 'empty' ? '' : drain].filter(Boolean).join(' · ')}
+          badges={<Row gap="xs" wrap>{threshold !== null && <Badge tone="warning">over {formatInt(threshold)}</Badge>}{q.isDlq && <Badge tone="danger">DLQ</Badge>}{isIdle && <Badge>idle</Badge>}</Row>}
           trailing={<Row gap="sm" align="center"><KitBox className="d-row-menu"><MenuButton id={'queue-watch:'+q.key} icon="more" accessibleLabel={'Actions for '+q.name} items={[watchMenu(q.vhost,q.name)]}/></KitBox>{q.messages > 0 && samples.length > 1 && <KitBox className="f1-depth-trend" tooltip={trend > 0 ? "Depth increasing" : trend < 0 ? "Depth decreasing" : "Depth unchanged"}><Text size="xs" muted tone={tone}>{trend > 0 ? "▲" : trend < 0 ? "▼" : "–"}</Text></KitBox>}<KitBox className="d-queue-number"><Text weight="semibold" tone={tone} muted={!q.messages}>{formatInt(q.messages)}</Text></KitBox></Row>}
           onPress={()=>onOpen(q.vhost,q.name)}/>
           <KitBox className="f1-depth-meter"><KitBox className="d-thin-bar"><Progress label="Queue depth" labelHidden value={maxDepth ? q.messages / maxDepth * 100 : 0}/></KitBox>
