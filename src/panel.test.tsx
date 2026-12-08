@@ -38,7 +38,7 @@ test('recovers from idle snapshot and pauses refresh when off or hidden',async()
     await pause(2300);await view.settled()
     assert.equal(view.find({text:/43 messages waiting/})?.text,'43 messages waiting')
     assert.equal(refreshes>0,true)
-    await view.press({ text: 'More ▾' })
+    await view.press({ text: 'More ⌄' })
     await view.press({ text: 'Connections' })
     const before=lists
     await pause(2300);await view.settled()
@@ -197,7 +197,7 @@ test('readOnly hides every mutating control', async () => {
     assert.equal(view.find({ label: 'Danger zone' }), null)
     await view.press({ text: '← Queues' })
     assert.equal(view.find({ label: 'Add queue' }), null)
-    await view.press({ text: 'More ▾' })
+    await view.press({ text: 'More ⌄' })
     await view.press({ text: 'Connections' })
     assert.ok(view.find({ text: 'local connection' }))
     assert.equal(view.find({ text: 'Close connection' }), null)
@@ -213,7 +213,7 @@ test('connections: selecting a row offers a two-step close; add queue declares',
     'rmq.declareQueue': (input: never) => { declared.push(input); return { ok: true } }
   }) })
   try {
-    await view.press({ text: 'More ▾' })
+    await view.press({ text: 'More ⌄' })
     await view.press({ text: 'Connections' })
     await view.press({ text: 'local connection' })
     await view.press({ type: 'Button', text: 'Close connection' })
@@ -357,5 +357,22 @@ test('queue shape drift observes JSON peeks without background fetching', async 
     batches++
     await view.press({text:'Get message(s)'})
     assert.ok(view.find({text:'shape changed'}))
+  } finally { await view.unmount() }
+})
+
+test('header connection sheet opens password controls and returns to the active tab', async () => {
+  const view = await mount(panel,{host:mockHost({requests:{'rmq.snapshot':()=>healthy,'rmq.refresh':()=>healthy}})})
+  try {
+    assert.equal(view.find({label:'Password'}),null)
+    await view.press({text:'⋯'})
+    await view.press({text:'Connection settings'})
+    assert.ok(view.find({label:'Password'}))
+    assert.ok(view.find({text:'Save password'}))
+    assert.ok(view.find({text:'Clear'}))
+    await view.press({text:'← Back to panel'})
+    assert.equal(view.find({label:'Password'}),null)
+    assert.ok(view.find({text:'43 messages waiting'}))
+    assert.deepEqual(view.errors,[])
+    assert.deepEqual(view.refusals,[])
   } finally { await view.unmount() }
 })

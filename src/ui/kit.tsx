@@ -42,7 +42,7 @@ export function ListRow({ title, meta, badges, trailing, onPress }: { title: str
 }
 
 export function Spark({ values, tone = 'neutral' }: { values: number[]; tone?: KitTone }) {
-  return <Chart width={64} height={18} compact label={values.length ? 'Queue trend' : 'No trend samples'} paths={[{ ...smoothPath(values, 64, 18), area: undefined, tone }]}/>
+  return <Chart width={56} height={18} compact label={values.length ? 'Queue trend' : 'No trend samples'} paths={[{ ...smoothPath(values, 56, 18), area: undefined, tone }]}/>
 }
 
 export type ChartSeries = { label: string; values: number[]; tone: KitTone }
@@ -69,11 +69,11 @@ export function Stat({ value, label }: StatProps) {
 
 export function HeroCard({ status, headline, detail, stats, values }: { status: string; headline: string; detail: string; stats: StatProps[]; values: number[] }) {
   return <KitBox className="d-hero" gap="xs">
-    <KitBox className="d-hero-status"><Text weight="semibold" size="sm">{status}</Text></KitBox>
+    <KitBox className="d-hero-status"><Text weight="semibold" size="sm">{status}</Text><KitBox grow/><Text size="xs">last hour</Text></KitBox>
     <KitBox className="d-hero-headline"><Text weight="semibold">{headline}</Text></KitBox>
     <KitBox className="d-hero-detail"><Text>{detail}</Text></KitBox>
     <KitBox className="d-hero-stats" direction="row" gap="lg" wrap>{stats.map(s => <Stat {...s}/>)}</KitBox>
-    <KitBox className="d-hero-chart"><Chart width={400} height={42} label="Total messages trend" paths={[{ ...smoothPath(values, 400, 42), tone: 'neutral' }]}/></KitBox>
+    <KitBox className="d-hero-chart"><Chart width={400} height={46} label="Total messages trend" paths={[{ ...smoothPath(values, 400, 46), tone: 'neutral' }]}/></KitBox>
   </KitBox>
 }
 

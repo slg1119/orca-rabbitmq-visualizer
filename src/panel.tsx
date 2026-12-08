@@ -22,6 +22,7 @@ import { DeathHeader, DeathReasons, loadDeathSummary, loadRedriveTargets, MoveMe
 import { QueuesList } from './ui/queues'
 import { ResourceList, resetResourceFilters } from './ui/resource-list'
 
+const sheet = atom<'profiles' | 'connection' | null>(null)
 const tab = atom('activeTab', 'overview', {persist:'plugin'})
 const interval = atom('refreshInterval', '5', {persist:'plugin'})
 const selectedQueue = atom<{vhost:string;name:string} | null>('selectedQueue',null,{persist:'plugin'})
@@ -119,7 +120,7 @@ function navigate(action:()=>void) {
   void refresh()
 }
 function changeTab(v: string) {
-  navigate(()=>{set(tab,v);set(clusterData,null);resetResourceFilters();set(listData,null);set(selectedQueue,null);set(selectedExchange,null);set(selectedConnection,null);set(listSort,{column:'name',direction:'asc'})})
+  navigate(()=>{set(sheet,null);set(tab,v);set(clusterData,null);resetResourceFilters();set(listData,null);set(selectedQueue,null);set(selectedExchange,null);set(selectedConnection,null);set(listSort,{column:'name',direction:'asc'})})
 }
 function handleNavigation(value: unknown) {
   if (!value || typeof value !== 'object') return
@@ -133,7 +134,7 @@ function handleNavigation(value: unknown) {
 /** Opens a queue or exchange detail from another tab (Topology). */
 function openTarget(t: Target) {
   navigate(()=>{
-    resetResourceFilters();set(listData,null);set(selectedConnection,null);set(listSort,{column:'name',direction:'asc'})
+    set(sheet,null);resetResourceFilters();set(listData,null);set(selectedConnection,null);set(listSort,{column:'name',direction:'asc'})
     if (t.kind==='queue') {set(tab,'queues');set(selectedExchange,null);set(selectedQueue,{vhost:t.vhost,name:t.name});set(queueData,null)}
     else {set(tab,'exchanges');set(selectedQueue,null);set(selectedExchange,{vhost:t.vhost,name:t.name});set(exchangeData,null)}
   })
@@ -241,10 +242,10 @@ export default function Panel() {
     admin: <Tab value="admin" label="Admin">{kind==='admin'?<AdminView profileReadOnly={!!s.profile && s.profile.kind !== "default"}/>:null}</Tab>
   }
   return <Stack gap="md">
-    <ShellHeader snapshot={s} interval={read(interval)} onInterval={v=>{set(interval,v);if(v!=='0') void refresh()}} busy={read(busy)} refresh={()=>refresh()} onProfileChanged={profileChanged} url={read(url)}/>
-    {s.status === 'error' ? <Callout tone="danger" title="Connection failed"><Text>{s.error}</Text><Text muted>Check URL/user in Settings → Plugins → RabbitMQ Visualizer, or set the password below.</Text></Callout> : null}
+    <ShellHeader snapshot={s} interval={read(interval)} onInterval={v=>{set(interval,v);if(v!=='0') void refresh()}} busy={read(busy)} refresh={()=>refresh()} onProfileChanged={profileChanged} url={read(url)} onProfiles={()=>set(sheet,'profiles')} onConnection={()=>set(sheet,'connection')}/>
+    {s.status === 'error' ? <Callout tone="danger" title="Connection failed"><Text>{s.error}</Text><Text muted>Check URL/user in Settings → Plugins → RabbitMQ Visualizer, or set the password in the header menu.</Text></Callout> : null}
     {read(issue) ? <Callout tone="danger">{read(issue)}</Callout> : null}
-    <ShellTabs label="RabbitMQ views" value={kind} onChange={changeTab} overflowTabs={overflowTabs}>
+    {!read(sheet) ? <ShellTabs label="RabbitMQ views" value={kind} onChange={changeTab} overflowTabs={overflowTabs}>
     <Tab value="overview" label="Overview">
     {kind === 'overview' ? <Overview snapshot={s} queueHistory={read(queueHistory).queues} onOpen={(vhost,name)=>openTarget({kind:'queue',vhost,name})}/> : null}
     </Tab>
@@ -260,15 +261,15 @@ export default function Panel() {
     </Stack>:null}</Tab>
     <Tab value="exchanges" label="Exchanges">{kind==='exchanges' ? read(selectedExchange) ? <Stack gap="md"><Button variant="ghost" onPress={()=>navigate(()=>set(selectedExchange,null))}>← Exchanges</Button>{read(exchangeData)?<Stack gap="md"><ExchangeDetails detail={read(exchangeData)!}/>{ro?null:read(exchangeData)!.internal?<Text muted size="xs">Internal exchanges do not accept published messages.</Text>:<PublishForm vhost={read(exchangeData)!.vhost} exchange={read(exchangeData)!.name} onDone={reload}/>}</Stack>:read(issue)?null:<Skeleton shape="block" label="Loading exchange"/>}</Stack>:listTable:null}</Tab>
     <Tab value="topology" label="Topology">{kind==='topology'?<TopologyView onOpen={openTarget} failed={!!read(issue)}/>:null}</Tab>
-    </ShellTabs>
-    <KitBox className="d-shell-extra" gap="xs">
-    <ProfilesSection snapshot={s} onChanged={profileChanged}/>
-    <Collapsible title="Connection" defaultOpen={s.status === 'error'}>
+    </ShellTabs> : <KitBox className="d-shell-extra" gap="sm">
+    <Button variant="ghost" onPress={()=>set(sheet,null)}>← Back to panel</Button>
+    {read(sheet)==='profiles' ? <ProfilesSection snapshot={s} onChanged={profileChanged}/> :
+    <Stack gap="sm"><Text weight="semibold">Connection</Text>
       <KeyValue items={[{label:'Profile',value:s.profile?.name ?? 'Default'},{label:'URL',value:read(url)},{label:'Username',value:read(username)}]}/>
       <Input label="Password" type="password" value={read(password)} onChange={v => set(password,v)}/>
       <Row wrap><Button onPress={() => changePassword(false)}>Save password</Button><Button variant="outline" onPress={() => changePassword(true)}>Clear</Button></Row>
-    </Collapsible>
-    </KitBox>
+    </Stack>}
+    </KitBox>}
     <ShellFooter interval={read(interval)} pinned={s.profile?.pinned === true} url={read(url)} updated={read(updated)}/>
   </Stack>
 }
