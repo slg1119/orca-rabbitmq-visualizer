@@ -6,6 +6,8 @@ declare module 'orca' {
     // Optional IDE host requests; unsupported hosts reject them.
     'ide.capabilities': { output: { capabilities: string[] } }
     'ide.findUsages': { input: { name: string }; output: unknown }
+    'ide.openMessage': { input: { title: string; content: string; language: 'json' | 'text' }; output: unknown }
+    'ide.diffMessages': { input: { left: { title: string; content: string }; right: { title: string; content: string }; language: 'json' | 'text' }; output: unknown }
     'rmq.list': { input: { kind: ListKind }; output: ListResult }
     'rmq.queue': { input: { vhost: string; name: string }; output: QueueDetail }
     'rmq.exchange': { input: { vhost: string; name: string }; output: ExchangeDetail }

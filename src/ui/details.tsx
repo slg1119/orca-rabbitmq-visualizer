@@ -6,6 +6,7 @@ import { queueShapeDrift } from './actions'
 import type { QueueSample } from './overview-model'
 import { StreamBrowser } from './stream'
 import { LiveTap } from './tap'
+import { QueueRates } from './rate-chart'
 const exchangeName = (name: string) => name || '(AMQP default)'
 function Bindings({bindings}: {bindings: QueueDetail['bindings']}) {
   return <Stack gap="xs"><Heading level={2}>Bindings</Heading><Table label="Bindings" columns={[
@@ -30,6 +31,7 @@ export function QueueDetails({detail:d, samples = [], threshold, findUsages = fa
       <Text muted size="xs">{formatInt(d.ready)} ready · {formatInt(d.unacked)} unacked · {d.consumers} consumers · {formatRate(d.publishRate)} in · {formatRate(d.deliverRate)} out</Text>
       <AreaChart endpoint height={52} series={[{label:'Queue depth',values:samples.length ? samples.map(s=>s.messages) : [d.messages],tone:threshold != null ? 'warning' : 'neutral'}]}/>
     </KitBox>
+    <QueueRates samples={samples} publishRate={d.publishRate} deliverRate={d.deliverRate}/>
     {children ? children([
       {label:'Consumers',onPress:()=>choose('consumers')},{label:'Queue properties',onPress:()=>choose('properties')},{label:'Live tap',onPress:()=>choose('tap')},
       ...(d.type==='stream'?[{label:'Stream browser',onPress:()=>choose('stream')}]:[]),

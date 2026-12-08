@@ -1,4 +1,5 @@
 import { setupReplay } from './ui/replay'
+import { ideCapabilities } from './ui/ide'
 import { atom, read, set, plugin, settings, secrets, Stack, Row, Text, Button, Input, Table, Callout, Collapsible, Skeleton, KeyValue, Tab, type PanelContext, type TableSort } from 'orca'
 import { DEFAULT_CONFIG, emptySnapshot, errorSnapshot, type Snapshot } from './model'
 
@@ -212,9 +213,11 @@ export function setup(ctx: PanelContext) {
   shownProfile = ''
   void connection().catch(e => set(issue, String(e)))
   // A live worker can briefly be restarting during panel setup; retry on the next tick.
+  set(ideCapabilities,[])
   set(findUsages,false)
   void Promise.resolve().then(()=>plugin.request('ide.capabilities')).then(r=>{
     if (!ctx.signal.aborted) set(findUsages, Array.isArray(r?.capabilities) && r.capabilities.includes('findUsages'))
+    if (!ctx.signal.aborted) set(ideCapabilities, Array.isArray(r?.capabilities) ? r.capabilities : [])
   }).catch(()=>{})
   void refresh(true)
   const timer = setInterval(() => {

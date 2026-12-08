@@ -5,6 +5,7 @@ import { messageMatcher, exportMessages, safeFileName } from '../message-tools'
 import { Badge, KitBox } from './kit'
 import { formatBytes } from '../model'
 import { run, StatusLine, isBusy } from './common'
+import { MessageOpen, MessageEditorStatus } from './message-open'
 
 /** Keeps a render of the cards well under Orca's per-render data cap. */
 const DISPLAY_BUDGET = 256 * 1024
@@ -13,7 +14,7 @@ export const MAX_CARDS = 100
 
 const filters = atom<Record<string, string>>('messageFilters', {})
 
-function MessageCard({ index, m, budget, advancedDetails }: { index: number; m: PeekResult['messages'][number]; budget: number; advancedDetails:boolean }) {
+function MessageCard({ index, m, budget, advancedDetails, controls }: { index: number; m: PeekResult['messages'][number]; budget: number; advancedDetails:boolean; controls: import('orca').OrcaNode }) {
   const pretty = prettyPayload(m.payload, m.encoding)
   if(pretty.json) pretty.code=pretty.code.replace(/^( +)\{\n((?: +[^\n]+\n)+?)\1\}(,?)$/gm,(match,indent,body,suffix)=>{
     try {const value=JSON.parse('{'+body+'}'); if(Object.values(value).some(v=>v!==null&&typeof v==='object'))return match
@@ -29,6 +30,7 @@ function MessageCard({ index, m, budget, advancedDetails }: { index: number; m: 
     <KitBox className="d-message-head" direction="row" align="center" gap="xs" wrap><Text weight="semibold">#{index+1}</Text><KitBox className="d-mono"><Text muted>{m.routingKey}</Text></KitBox>{m.redelivered&&<Badge tone="warning">redelivered</Badge>}<KitBox grow/><Text size="xs" muted>{formatBytes(m.bytes)}{time?' · '+time:''}</Text></KitBox>
     <KitBox className="d-message-chips" direction="row" wrap gap="xs">{[...Object.entries(properties),...headerEntries,...(advancedDetails&&m.exchange?[['exchange',m.exchange]]:[])].map(([key,value])=><KitBox className="d-message-chip" direction="row" gap="xs"><Text muted>{key}</Text><Text>{typeof value==='string'?value:JSON.stringify(value)}</Text></KitBox>)}</KitBox>
     {code ? <CodeView label={`Message ${index + 1} payload`} code={code} language={pretty.json?'json':undefined} wrap/> : <Text muted size="xs">(empty payload)</Text>}
+    {controls}
     {m.encoding==='base64'&&<Text muted size="xs">Base64 payload</Text>}
     {m.payloadTruncated ? <Text muted size="xs">Payload truncated to fit one answer; the message is {m.bytes} bytes.</Text> : null}
     {code.length < pretty.code.length ? <Text muted size="xs">Showing the first {code.length} characters.</Text> : null}
@@ -59,7 +61,8 @@ export function MessageResults({ target, vhost, queue, result, advanced=true }: 
       <Button size="sm" variant="outline" icon="download" disabled={!matching.length || isBusy(exportId)} onPress={doExport}>Export JSON</Button>
     </Row>
     <StatusLine id={exportId}/></Stack>}
-    {shown.map(x => <MessageCard key={String(x.i)} index={x.i} m={x.m} budget={budget} advancedDetails={advanced}/>)}
+    <MessageEditorStatus target={target}/>
+    {shown.map(x => <MessageCard key={String(x.i)} index={x.i} m={x.m} budget={budget} advancedDetails={advanced} controls={<MessageOpen target={target} queue={queue} result={result} index={x.i}/>}/>)}
     {matching.length > shown.length ? <Text muted size="xs">Showing the first {shown.length} of {matching.length}; Export JSON saves all of them.</Text> : null}
   </Stack>
 }
