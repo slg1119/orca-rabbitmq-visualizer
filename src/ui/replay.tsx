@@ -76,7 +76,7 @@ export function PublishFromFile({ vhost, exchange, queue, onDone }: { vhost: str
   return <KitBox className="d-file-replay" gap="sm">
     <Separator/>
     <Button disabled={locked} onPress={choose}>Publish from file…</Button>
-    {d.messages.length > 0 && <KitBox gap="sm" border radius="sm" padding="sm">
+    {d.messages.length > 0 && <KitBox className="f1-form f1-panel" gap="md">
       <Text weight="medium">{d.messages.length} messages · first routing key {d.messages[0].routingKey || '(empty)'} · {formatBytes(sizeOf(d.messages))} total</Text>
       <Text muted size="xs">Target: {exchange || '(AMQP default)'}{queue !== undefined ? ' → ' + queue : ''} · {vhost}</Text>
       {queue === undefined && <Checkbox label="Keep each message’s routing key" checked={d.keep} disabled={locked} onChange={keep => edit({ keep })}/>}
