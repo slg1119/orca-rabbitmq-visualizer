@@ -1,6 +1,6 @@
 // "Redrive messages": move messages from this queue (usually a DLQ) back to its source queue.
 import { atom, read, set, update, plugin, Stack, Text, Input, Select, Switch, Collapsible, Button, Box } from 'orca'
-import { parseRedriveCount, redriveSummary, MAX_REDRIVE, type RedriveTargets } from '../message-tools'
+import { parseRedriveCount, redriveSummary, MAX_REDRIVE, type RedriveRequest, type RedriveTargets } from '../message-tools'
 import { wholeNumberIn } from '../actions'
 import type { MoveTask } from '../protocol-sqs'
 import type { DeathSummary } from '../dlq-summary'
@@ -207,8 +207,7 @@ export function SqsRedrive({ vhost, queue, queues, readOnly, onDone }: { vhost: 
   const start = () => {
     const watch = moveWatch
     if (!watch || watch.queue !== queue || maxPerSecond === null || readOnly || active) return
-    // Empty to uses the original sources. maxPerSecond extends the RabbitMQ request only at the SQS boundary.
-    const input = { vhost, from: queue, to: target, count: 'all' as const, stripXDeath: false, ...(maxPerSecond === undefined ? {} : { maxPerSecond }) }
+    const input: RedriveRequest = { vhost, from: queue, to: target, count: 'all', stripXDeath: false, ...(maxPerSecond === undefined ? {} : { maxPerSecond }) }
     return run(id, async () => {
       const result = await plugin.request('rmq.redrive', input)
       if (result.method !== 'move-task') throw new Error('The broker did not start an SQS move task.')

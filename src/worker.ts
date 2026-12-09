@@ -2,8 +2,10 @@ import type { OrcaWorkerApi } from 'orca/worker'
 import { DEFAULT_CONFIG, emptySnapshot, errorSnapshot, summarize, statusBarState, type Config, type SnapshotProfile } from './model'
 import { connectionRow, channelRow, exchangeRow, vhostRow, exchangeDetail, type QueueDetail } from './console-model'
 import { listConnections, listChannels, listExchanges, listVhosts, getExchange, listExchangeBindings, closeConnection, declareExchange, deleteExchange, bind, unbind, ApiError } from './client'
-import { RABBIT_CAPABILITIES, requireCapability, type BrokerProvider } from './broker/provider'
+import { RABBIT_CAPABILITIES, requireCapability, unsupported, type BrokerProvider } from './broker/provider'
 import { rabbitProvider } from './broker/rabbit'
+import { CredentialError } from './sqs/credentials'
+import type { SqsProvider } from './sqs/provider'
 import { EXCHANGE_TYPES, exchangeNameProblem, type BindingTarget, clamp, utf8Bytes, MAX_PAYLOAD_BYTES, MAX_PEEK, MAX_REPEAT, PROPERTY_KEYS, type HeaderValue, type PeekMessage } from './actions'
 import { registerMessageTools, peekAnswer } from './handlers/index'
 import { applyWatchlist, parseWatchlist, watchlistKey } from './watch'
@@ -16,7 +18,7 @@ import { applyProfile, resolvedId, snapshotProfile, withProfileStatus, PROFILE_S
 
 let stop = () => {}
 
-export default function activate(orca: OrcaWorkerApi): void {
+export default function activate(orca: OrcaWorkerApi, createProvider: typeof rabbitProvider = rabbitProvider): void {
   let config = { ...DEFAULT_CONFIG }
   let snapshot = emptySnapshot(config.url)
   let lastSent = ''
@@ -53,7 +55,7 @@ export default function activate(orca: OrcaWorkerApi): void {
       const password = await profiles.password(active.resolved) ?? (config.username === 'guest' ? 'guest' : '')
       const readOnly = active.resolved.profile ? active.resolved.profile.readOnly : settings.readOnly === true
       const connectionConfig = { ...config }
-      return { config: connectionConfig, password, readOnly, active, provider: rabbitProvider(connectionConfig, password) }
+      return { config: connectionConfig, password, readOnly, active, provider: createProvider(connectionConfig, password) }
   }
   /** Connection for the MCP server and the panel handlers. */
   async function loadConnection() {
@@ -86,7 +88,8 @@ export default function activate(orca: OrcaWorkerApi): void {
         store = decodeStore(await orca.storage.get(historyKey(profileId)).catch(() => null), Date.now())
       }
       const raw = await provider.fetchRaw()
-      snapshot = applyWatchlist(summarize(raw, config, snapshot.history, Date.now()), raw.queues, config, watchlist)
+      const queueConfig = broker === 'sqs' ? { ...config, dlqPattern: '' } : config
+      snapshot = applyWatchlist(summarize(raw, queueConfig, snapshot.history, Date.now()), raw.queues, queueConfig, watchlist)
       store = recordHistory(store, snapshot)
       snapshot = withTrends(snapshot, store, config.metric)
     } catch (error) {
@@ -181,8 +184,9 @@ export default function activate(orca: OrcaWorkerApi): void {
     else void poll()
   }
   /** Runs one management action: refused in read-only mode, API errors mapped to host codes, then a poll. */
-  async function mutate<T>(action: string, run: (config: Config, password: string, provider: BrokerProvider) => Promise<T>): Promise<T> {
-    const { config, password, readOnly, provider } = await loadConnection()
+  async function mutate<T>(action: string, run: (config: Config, password: string, provider: BrokerProvider) => Promise<T>,
+    connection?: Awaited<ReturnType<typeof loadConnection>>): Promise<T> {
+    const { config, password, readOnly, provider } = connection ?? await loadConnection()
     if (readOnly) throw failure('not_permitted', `${action} is disabled: the RabbitMQ Visualizer readOnly setting is on.`)
     try { return await run(config, password, provider) }
     catch (error) { throw mapError(action, error) }
@@ -209,7 +213,8 @@ export default function activate(orca: OrcaWorkerApi): void {
       let sent = 0, routed = 0
       for (let i = 0; i < repeat; i++) {
         try {
-          const answer = await provider.publish({ vhost, exchange, routingKey, payload, payloadEncoding, contentType, headers, persistent, properties })
+          const answer = await provider.publish({ vhost, exchange, routingKey, payload, payloadEncoding, contentType, headers,
+            persistent, properties, sqs: input.sqs })
           sent++
           if (answer.routed) routed++
         } catch (error) {
@@ -228,12 +233,39 @@ export default function activate(orca: OrcaWorkerApi): void {
     const requeue = input.requeue !== false
     return mutate(requeue ? 'Get messages' : 'Get messages (ack, remove)', async (_config, _password, provider) => {
       // Payloads are trimmed to keep the answer under Orca's 1 MiB cap (src/handlers/index.ts).
-      return peekAnswer(await provider.getMessages(vhost, queue, count, requeue), requeue)
+      return peekAnswer(await provider.getMessages(vhost, queue, count, requeue, { force: input.force === true }), requeue)
     })
+  })
+  orca.panels.handle('rmq.peekGuard', async input => {
+    text(input?.vhost, 'vhost', true)
+    const queue = text(input?.queue, 'queue')
+    const { provider } = await loadConnection()
+    try { return await requireSqs(provider, 'Peek guard').peekGuard(queue) }
+    catch (error) { throw mapError('Peek guard', error) }
+  })
+  orca.panels.handle('rmq.moveTasks', async input => {
+    const queue = text(input?.queue, 'queue')
+    const { provider } = await loadConnection()
+    try { return { tasks: await requireSqs(provider, 'Message move tasks').listMoveTasks(queue) } }
+    catch (error) { throw mapError('List message move tasks', error) }
+  })
+  orca.panels.handle('rmq.moveTask.start', input => {
+    const source = text(input?.source, 'source')
+    const destination = input.destination === undefined ? undefined : text(input.destination, 'destination', true) || undefined
+    return mutate('Start message move task', (_config, _password, provider) =>
+      requireSqs(provider, 'Message move tasks').startMoveTask({ source, destination, maxPerSecond: input.maxPerSecond }))
+  })
+  orca.panels.handle('rmq.moveTask.cancel', input => {
+    const taskHandle = text(input?.taskHandle, 'taskHandle')
+    return mutate('Cancel message move task', (_config, _password, provider) =>
+      requireSqs(provider, 'Message move tasks').cancelMoveTask(taskHandle))
   })
   orca.panels.handle('rmq.purge', input => {
     const vhost = text(input?.vhost, 'vhost', true), queue = text(input?.queue, 'queue')
-    return mutate(`Purge of "${queue}"`, async (_config, _password, provider) => { await provider.purgeQueue(vhost, queue); return ok })
+    return mutate(`Purge of "${queue}"`, async (_config, _password, provider) => {
+      await provider.purgeQueue(vhost, queue)
+      return provider.kind === 'sqs' ? { ...ok, cooldownMs: (provider as SqsProvider).purgeCooldownMs(queue) } : ok
+    })
   })
   orca.panels.handle('rmq.deleteQueue', input => {
     const vhost = text(input?.vhost, 'vhost', true), queue = text(input?.queue, 'queue')
@@ -320,6 +352,11 @@ export default function activate(orca: OrcaWorkerApi): void {
 
 export function deactivate() { stop() }
 
+function requireSqs(provider: BrokerProvider, feature: string): SqsProvider {
+  if (provider.kind !== 'sqs') throw unsupported(provider.kind, feature)
+  return provider as SqsProvider
+}
+
 type Code = 'invalid_params' | 'not_permitted' | 'action_failed'
 const ok = { ok: true as const }
 
@@ -329,6 +366,7 @@ function failure(code: Code, message: string): Error & { code: Code } {
 
 /** ApiError → host error code: 400/404 invalid_params, 401/403 not_permitted, anything else action_failed. */
 function mapError(action: string, error: unknown): Error & { code: Code } {
+  if (error instanceof CredentialError) return failure('action_failed', error.message)
   if (error instanceof ApiError) {
     const s = error.status
     const code: Code = s === 400 || s === 404 ? 'invalid_params' : s === 401 || s === 403 ? 'not_permitted' : 'action_failed'

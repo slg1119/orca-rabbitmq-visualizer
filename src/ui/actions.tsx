@@ -256,9 +256,9 @@ export function tickPurgeClock() {
   set(purgeClock, now)
   set(purgeDeadlines, Object.fromEntries(Object.entries(deadlines).filter(([, deadline]) => deadline > now)))
 }
-function startPurgeCooldown(key: string, seconds: number) {
+function startPurgeCooldown(key: string, cooldownMs: number) {
   const now = Date.now()
-  update(purgeDeadlines, deadlines => ({ ...deadlines, [key]: now + seconds * 1000 }))
+  update(purgeDeadlines, deadlines => ({ ...deadlines, [key]: now + cooldownMs }))
   set(purgeClock, now)
 }
 function purgeCountdown(key: string | undefined) {
@@ -280,11 +280,11 @@ export function DangerZone({ vhost, queue, messages, onPurged, onDeleted, mode, 
     } catch (error) {
       const wait = error instanceof Error ? error.message.match(/try again in (\d+) s\b/i) : null
       const seconds = Number(wait?.[1])
-      if (cooldownKey && seconds > 0 && seconds <= 60) startPurgeCooldown(cooldownKey, seconds)
+      if (cooldownKey && seconds > 0 && seconds <= 60) startPurgeCooldown(cooldownKey, seconds * 1000)
       throw error
     }
-  }, () => {
-    if (cooldownKey) startPurgeCooldown(cooldownKey, 60)
+  }, result => {
+    if (cooldownKey) startPurgeCooldown(cooldownKey, result.cooldownMs ?? 60_000)
     return { tone: 'success', text: 'Queue purged.' }
   }).then(changed => { if (changed) onPurged() })
   const remove = () => run(deleteId, () => plugin.request('rmq.deleteQueue', { vhost, queue, ...opts, ...(cooldownKey ? { ifUnused: false } : {}) }), () => ({ tone: 'success', text: 'Queue deleted.' }))

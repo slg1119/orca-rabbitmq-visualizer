@@ -1,3 +1,4 @@
+import { SQS_CAPABILITIES } from './broker/provider'
 import { DEFAULT_CONFIG, emptySnapshot, errorSnapshot, summarize } from './model'
 const raw = { overview: {cluster_name:'rabbit@local',rabbitmq_version:'4.2'}, nodes:[{name:'rabbit@local',running:true,mem_used:130000000,mem_limit:500000000,disk_free:8000000000}], queues: [
   {name:'jobs',vhost:'/',messages:35,messages_ready:30,messages_unacknowledged:5,consumers:2},
@@ -34,11 +35,7 @@ const sqsQueues = [
 export const sqsSnapshot = {
   ...summarize({ overview: {}, queues: sqsQueues, nodes: [] }, { ...DEFAULT_CONFIG, url: sqsUrl }, [], Date.now()),
   broker: "sqs",
-  capabilities: {
-    topology: false, flow: false, cluster: false, connections: false, admin: false,
-    tap: false, stream: false, exchanges: false, definitions: false, consumers: false,
-    xDeath: false, moveTasks: true, fifo: true, cloudwatchRates: false
-  },
+  capabilities: SQS_CAPABILITIES,
   profile: { id: "sqs-demo", kind: "saved", name: "SQS demo", url: sqsUrl, region, vhost: region, username: "", readOnly: false, pinned: false, detected: null }
 } satisfies import("./model").Snapshot & { profile: { region: string } }
 

@@ -9,7 +9,8 @@ export const MAX_REDRIVE = 10_000
 export const REDRIVE_BATCH = 50
 
 export type RedriveCount = number | 'all'
-export type RedriveRequest = { vhost: string; from: string; to: string; count: RedriveCount; stripXDeath: boolean }
+/** SQS: `to` '' means back to each message's source queue, `maxPerSecond` (1–500) caps the move task; count and stripXDeath are ignored. */
+export type RedriveRequest = { vhost: string; from: string; to: string; count: RedriveCount; stripXDeath: boolean; maxPerSecond?: number }
 export type RedriveResult = {
   /** Messages now in the target queue. */
   moved: number

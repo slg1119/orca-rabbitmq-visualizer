@@ -623,13 +623,13 @@ test('SQS FIFO publish sends the group ID and delay', async () => {
 })
 
 test('SQS shows the purge cooldown after a successful purge', async () => {
-  const view = await mount(panel, { host: sqsHost({ 'rmq.purge': () => ({ ok: true }) }) })
+  const view = await mount(panel, { host: sqsHost({ 'rmq.purge': () => ({ ok: true, cooldownMs: 24_000 }) }) })
   try {
     await openSqs(view, 'orders')
     await view.press({ text: 'Purge…' })
     await view.press({ text: 'Purge messages' })
     await view.press({ text: 'Confirm purge of 18 messages' })
-    assert.ok(view.find({ text: /^Purge again in (60|59) s$/ }))
+    assert.ok(view.find({ text: /^Purge again in (24|23) s$/ }))
   } finally { await view.unmount() }
 })
 

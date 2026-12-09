@@ -3,7 +3,6 @@ import { ideCapabilities } from './ui/ide'
 import { atom, read, set, plugin, settings, secrets, Stack, Row, Text, Button, Input, Table, Callout, Collapsible, Skeleton, KeyValue, Tab, type PanelContext, type TableSort } from 'orca'
 import { DEFAULT_CONFIG, emptySnapshot, errorSnapshot, type Snapshot } from './model'
 
-import type { SqsQueueInfo } from './protocol-sqs'
 import type { ListResult, ListKind, QueueDetail, ExchangeDetail } from './console-model'
 import { AddExchange } from './ui/topology-actions'
 import { QueueDetails, QueueBadges, ExchangeDetails, ExchangeBadges } from './ui/details'
@@ -130,14 +129,10 @@ function isDeadLetter(vhost:string, name:string) {
   const row = s.queues.find(q => q.vhost === vhost && q.name === name)
   if (s.broker === 'sqs') {
     const detail = read(queueData)
-    const metadata = detail?.vhost === vhost && detail.name === name ? sqsInfo(detail) : undefined
-    return !!(metadata ?? row?.sqs)?.sourceQueues?.length
+    const metadata = detail?.vhost === vhost && detail.name === name ? detail.sqs : undefined
+    return !!(metadata?.sourceQueues ?? row?.sqs?.sourceQueues)?.length
   }
   return row?.isDlq === true
-}
-// The SQS provider adds queue settings to the shared AMQP detail response.
-function sqsInfo(detail: QueueDetail) {
-  return (detail as QueueDetail & { sqs?: SqsQueueInfo }).sqs
 }
 function refreshDeadLetter() {
   const q = read(selectedQueue)
@@ -276,7 +271,7 @@ export default function Panel() {
   const detail = read(queueData)
   const detailRow = detail && s.queues.find(q=>q.vhost===detail.vhost && q.name===detail.name)
   const sqs = s.broker === 'sqs'
-  const queueSettings = sqs && detail ? sqsInfo(detail) ?? detailRow?.sqs : undefined
+  const queueSettings = sqs && detail ? detail.sqs ?? detailRow?.sqs : undefined
   const detailProps = {
     sqs, queueSettings, delayed: detailRow?.delayed, capabilities: s.capabilities,
     onOpenQueue: (name: string) => { if (detail) openTarget({ kind: 'queue', vhost: detail.vhost, name }) }
