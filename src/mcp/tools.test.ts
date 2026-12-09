@@ -240,7 +240,8 @@ test('queue tools use the SQS provider and preserve unknown metrics', async () =
     assert.equal(peek.messages[0].truncated, true)
     const sqs = { messageGroupId: 'batch', deduplicationId: 'test', delaySeconds: 0 }
     await tool(d, 'queue_publish').run({ vhost: 'us-east-1', queue: 'orders.fifo', payload: 'body', contentType: 'text/plain', headers: { sample: true }, sqs })
-    assert.deepEqual(await tool(d, 'queue_redrive').run({ from: 'orders.fifo', count: 17 }), { method: 'move-task', taskHandle: 'task-1' })
+    await assert.rejects(tool(d, 'queue_redrive').run({ from: 'orders.fifo', count: 17 }), /always move every message/)
+    assert.deepEqual(await tool(d, 'queue_redrive').run({ from: 'orders.fifo', maxPerSecond: 17 }), { method: 'move-task', taskHandle: 'task-1' })
     assert.deepEqual(calls, [
       ['detail', 'us-east-1', 'orders.fifo'],
       ['peek', 'us-east-1', 'orders.fifo', 1, true],

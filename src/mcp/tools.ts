@@ -388,8 +388,9 @@ function brokerTools(deps: ToolDeps): ConnectedTool[] {
           count: {
             oneOf: [{ type: 'integer', minimum: 1, maximum: MAX_REDRIVE }, { type: 'string', enum: ['all'] }],
             default: 'all',
-            description: `RabbitMQ message count. On SQS a number sets the move rate (up to ${MAX_SQS_REDRIVE_RATE} per second) and the task moves all available messages.`
-          }
+            description: 'How many messages to move. SQS move tasks always move every message, so SQS only accepts "all".'
+          },
+          maxPerSecond: { type: 'integer', minimum: 1, maximum: MAX_SQS_REDRIVE_RATE, description: 'SQS only: cap on messages moved per second. RabbitMQ ignores it.' }
         },
         required: ['from'], additionalProperties: false
       },
@@ -400,9 +401,10 @@ function brokerTools(deps: ToolDeps): ConnectedTool[] {
         const count = redriveCount(args.count)
         await guardWrites(deps, 'Redrive', connection)
         if (connection.provider.kind === 'rabbitmq') return rabbitRedrive(deps, connection, args, from, to, count, true)
-        if (count !== 'all' && count > MAX_SQS_REDRIVE_RATE) throw new ToolError(`count on SQS must be "all" or a whole number from 1 to ${MAX_SQS_REDRIVE_RATE} messages per second.`)
+        if (count !== 'all') throw new ToolError('SQS move tasks always move every message in the queue; pass count "all" (optionally with maxPerSecond).')
+        const maxPerSecond = optInt(args, 'maxPerSecond', 1, MAX_SQS_REDRIVE_RATE)
         return deps.mutate(`Redrive from "${from}"`, async () => {
-          const { taskHandle } = await (connection.provider as SqsProvider).redrive({ from, to: to?.trim() ? to : undefined, maxPerSecond: count === 'all' ? undefined : count })
+          const { taskHandle } = await (connection.provider as SqsProvider).redrive({ from, to: to?.trim() ? to : undefined, maxPerSecond })
           return { method: 'move-task', taskHandle }
         }, connection)
       }
