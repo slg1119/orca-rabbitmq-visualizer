@@ -2,7 +2,7 @@
   "schema_version": 1,
   "diagram_type": "architecture",
   "meta": {
-    "title": "RabbitMQ Visualizer for Orca: how it works",
+    "title": "Queue Visualizer for Orca: how it works",
     "locale": "en",
     "quality_profile": "showcase"
   },
@@ -24,7 +24,7 @@
     {
       "id": "panel",
       "type": "frontend",
-      "label": "RabbitMQ panel",
+      "label": "Queue panel",
       "sublabel": "html panel",
       "pos": [
         40,
@@ -67,7 +67,7 @@
       "id": "core",
       "type": "backend",
       "label": "Poller and handlers",
-      "sublabel": "snapshot · trends · alerts · rmq.*",
+      "sublabel": "provider · snapshot · alerts · rmq.*",
       "pos": [
         400,
         210
@@ -98,7 +98,21 @@
       "sublabel": "Management API · AMQP",
       "pos": [
         790,
-        218
+        130
+      ],
+      "size": [
+        200,
+        64
+      ]
+    },
+    {
+      "id": "sqs",
+      "type": "cloud",
+      "label": "Amazon SQS",
+      "sublabel": "SQS JSON API · CloudWatch",
+      "pos": [
+        790,
+        306
       ],
       "size": [
         200,
@@ -131,6 +145,13 @@
       "from": "core",
       "to": "broker",
       "label": "HTTP · AMQP",
+      "variant": "emphasis"
+    },
+    {
+      "id": "core-sqs",
+      "from": "core",
+      "to": "sqs",
+      "label": "SigV4 HTTPS",
       "variant": "emphasis"
     },
     {
@@ -181,7 +202,7 @@
       "dot": "emerald",
       "title": "Worker",
       "items": [
-        "Polls the Management API and builds one snapshot",
+        "A broker provider polls RabbitMQ or SQS into one snapshot",
         "Answers the panel's rmq.* requests"
       ]
     },
@@ -189,7 +210,7 @@
       "dot": "violet",
       "title": "Agents",
       "items": [
-        "MCP server in the same worker",
+        "queue_* MCP tools in the same worker",
         "Publish and redrive stay off until allowed"
       ]
     },
@@ -198,7 +219,7 @@
       "title": "Safety",
       "items": [
         "Read-only mode refuses every change in the worker",
-        "Passwords never leave Orca's secret store"
+        "Passwords and AWS keys never leave Orca's secret store"
       ]
     }
   ]

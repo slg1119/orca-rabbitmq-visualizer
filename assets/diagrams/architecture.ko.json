@@ -2,7 +2,7 @@
   "schema_version": 1,
   "diagram_type": "architecture",
   "meta": {
-    "title": "Orca용 RabbitMQ Visualizer 동작 방식",
+    "title": "Orca용 Queue Visualizer 동작 방식",
     "quality_profile": "showcase"
   },
   "components": [
@@ -23,7 +23,7 @@
     {
       "id": "panel",
       "type": "frontend",
-      "label": "RabbitMQ 패널",
+      "label": "큐 패널",
       "sublabel": "html 패널",
       "pos": [
         40,
@@ -66,7 +66,7 @@
       "id": "core",
       "type": "backend",
       "label": "폴러와 요청 핸들러",
-      "sublabel": "스냅샷 · 추세 · 알림 · rmq.*",
+      "sublabel": "프로바이더 · 스냅샷 · 알림 · rmq.*",
       "pos": [
         400,
         210
@@ -97,7 +97,21 @@
       "sublabel": "Management API · AMQP",
       "pos": [
         790,
-        218
+        130
+      ],
+      "size": [
+        200,
+        64
+      ]
+    },
+    {
+      "id": "sqs",
+      "type": "cloud",
+      "label": "Amazon SQS",
+      "sublabel": "SQS JSON API · CloudWatch",
+      "pos": [
+        790,
+        306
       ],
       "size": [
         200,
@@ -130,6 +144,13 @@
       "from": "core",
       "to": "broker",
       "label": "HTTP · AMQP",
+      "variant": "emphasis"
+    },
+    {
+      "id": "core-sqs",
+      "from": "core",
+      "to": "sqs",
+      "label": "SigV4 HTTPS",
       "variant": "emphasis"
     },
     {
@@ -180,7 +201,7 @@
       "dot": "emerald",
       "title": "워커",
       "items": [
-        "Management API를 폴링해 스냅샷 하나를 만듭니다",
+        "브로커 프로바이더가 RabbitMQ나 SQS를 폴링해 스냅샷 하나를 만듭니다",
         "패널의 rmq.* 요청에 답합니다"
       ]
     },
@@ -188,7 +209,7 @@
       "dot": "violet",
       "title": "에이전트",
       "items": [
-        "MCP 서버도 같은 워커에서 돕니다",
+        "queue_* MCP 도구도 같은 워커에서 돕니다",
         "publish와 redrive는 허용하기 전까지 꺼져 있습니다"
       ]
     },
@@ -197,7 +218,7 @@
       "title": "안전",
       "items": [
         "읽기 전용 모드면 워커가 모든 변경을 거부합니다",
-        "비밀번호는 Orca 비밀 저장소 밖으로 나가지 않습니다"
+        "비밀번호와 AWS 키는 Orca 비밀 저장소 밖으로 나가지 않습니다"
       ]
     }
   ]
