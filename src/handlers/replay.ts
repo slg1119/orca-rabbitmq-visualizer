@@ -1,5 +1,6 @@
 // User-initiated replay. Preserve saved encoding and AMQP properties, with bounded sequential sends.
 import type { OrcaWorkerApi } from 'orca/worker'
+import { createHash } from 'node:crypto'
 import '../protocol-replay'
 import { ApiError } from '../client'
 import { MAX_PAYLOAD_BYTES, utf8Bytes, type HeaderValue } from '../actions'
@@ -20,6 +21,7 @@ export function registerReplay(orca: OrcaWorkerApi, deps: HandlerDeps): void {
         (input.routingKey !== undefined && typeof input.routingKey !== 'string')) throw invalid('Invalid replay destination.')
     if (!Array.isArray(input.messages) || input.messages.length < 1 || input.messages.length > MAX_REPLAY_MESSAGES)
       throw invalid(`Replay must contain 1–${MAX_REPLAY_MESSAGES} messages.`)
+    if (input.fileName !== undefined && typeof input.fileName !== 'string') throw invalid('fileName must be a string.')
     const rate = input.ratePerSecond ?? DEFAULT_REPLAY_RATE
     if (!Number.isInteger(rate) || rate < 1 || rate > MAX_REPLAY_RATE)
       throw invalid(`ratePerSecond must be a whole number 1–${MAX_REPLAY_RATE}.`)
@@ -36,6 +38,9 @@ export function registerReplay(orca: OrcaWorkerApi, deps: HandlerDeps): void {
       return { payload: m.payload, payloadEncoding: m.payloadEncoding, routingKey, properties }
     })
     return deps.mutate('Replay messages', async (_config, _password, provider) => {
+      const fileName = input.fileName || 'messages.json'
+      // Leave room for the hyphen and up to three digits in SQS's 128-character ID limit.
+      const fileId = /^[!-~]{1,124}$/.test(fileName) ? fileName : createHash('sha256').update(fileName).digest('hex')
       let sent = 0, routed = 0, lastStart = 0
       for (const message of messages) {
         try {
@@ -44,11 +49,16 @@ export function registerReplay(orca: OrcaWorkerApi, deps: HandlerDeps): void {
           lastStart = Date.now()
           const properties: Record<string, unknown> = message.properties
           const { headers, sqs } = properties
-          const messageGroupId = object(sqs) && typeof sqs.messageGroupId === 'string' ? sqs.messageGroupId : undefined
+          const archivedGroup = object(sqs) && typeof sqs.messageGroupId === 'string' ? sqs.messageGroupId : undefined
+          const messageGroupId = input.sqs?.messageGroupId ?? archivedGroup
+          const fifo = provider.kind === 'sqs' && message.routingKey.endsWith('.fifo')
+          const deduplicationId = input.sqs?.deduplicationId ?? (fifo ? `${fileId}-${sent}` : undefined)
           const answer = await provider.publish({ vhost: input.vhost, exchange: input.exchange, routingKey: message.routingKey,
             payload: message.payload, payloadEncoding: message.payloadEncoding, rawProperties: properties,
             headers: object(headers) ? Object.fromEntries(Object.entries(headers).filter(scalarHeader)) : undefined,
-            sqs: messageGroupId ? { messageGroupId } : undefined
+            sqs: input.sqs || messageGroupId !== undefined || deduplicationId !== undefined
+              ? { ...input.sqs, ...(messageGroupId === undefined ? {} : { messageGroupId }), ...(deduplicationId === undefined ? {} : { deduplicationId }) }
+              : undefined
           })
           sent++
           if (answer.routed) routed++

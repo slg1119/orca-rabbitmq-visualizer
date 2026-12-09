@@ -1,9 +1,12 @@
 import type { OrcaWorkerApi } from 'orca/worker'
+import { createHash } from 'node:crypto'
 import { DEFAULT_CONFIG, emptySnapshot, errorSnapshot, summarize, statusBarState, type Config, type SnapshotProfile } from './model'
 import { connectionRow, channelRow, exchangeRow, vhostRow, exchangeDetail, type QueueDetail } from './console-model'
 import { listConnections, listChannels, listExchanges, listVhosts, getExchange, listExchangeBindings, closeConnection, declareExchange, deleteExchange, bind, unbind, ApiError } from './client'
-import { RABBIT_CAPABILITIES, requireCapability, unsupported, type BrokerProvider } from './broker/provider'
-import { rabbitProvider } from './broker/rabbit'
+import { RABBIT_CAPABILITIES, SQS_CAPABILITIES, requireCapability, unsupported, type BrokerProvider } from './broker/provider'
+import { createProvider, createSqsProfileProvider } from './broker/factory'
+import { nodeAwsEnv } from './sqs/aws-env'
+import { SqsError } from './sqs/client'
 import { CredentialError } from './sqs/credentials'
 import type { SqsProvider } from './sqs/provider'
 import { EXCHANGE_TYPES, exchangeNameProblem, type BindingTarget, clamp, utf8Bytes, MAX_PAYLOAD_BYTES, MAX_PEEK, MAX_REPEAT, PROPERTY_KEYS, type HeaderValue, type PeekMessage } from './actions'
@@ -14,11 +17,11 @@ import { decide, initialNotifyState } from './notify'
 import { startMcpServer } from './mcp/server'
 import { defaultTapEngine } from './tap'
 import { createProfiles } from './handlers/profiles'
-import { applyProfile, resolvedId, snapshotProfile, withProfileStatus, PROFILE_STORAGE_KEYS, DEFAULT_PROFILE_ID, type Resolved } from './profiles'
+import { applyProfile, profileKind, resolvedId, snapshotProfile, withProfileStatus, PROFILE_STORAGE_KEYS, DEFAULT_PROFILE_ID, type Resolved } from './profiles'
 
 let stop = () => {}
 
-export default function activate(orca: OrcaWorkerApi, createProvider: typeof rabbitProvider = rabbitProvider): void {
+export default function activate(orca: OrcaWorkerApi, makeProvider = createProvider, makeAwsEnv = nodeAwsEnv): void {
   let config = { ...DEFAULT_CONFIG }
   let snapshot = emptySnapshot(config.url)
   let lastSent = ''
@@ -38,24 +41,85 @@ export default function activate(orca: OrcaWorkerApi, createProvider: typeof rab
   let resolved: Resolved = { kind: 'default', profile: null }
   let profileInfo: SnapshotProfile | undefined
 
+  const cachedSqs = new Map<string, { settingsHash: string; provider: BrokerProvider }>()
+  const mfa = new Map<string, { requestId: string; result: Promise<string>; finish: (code: string | null) => void }>()
+
+  function askMfa(serial: string, profile: string): Promise<string> {
+    const pending = mfa.get(profile)
+    if (pending) return pending.result
+
+    const requestId = globalThis.crypto.randomUUID()
+    let finish!: (code: string | null) => void
+    const result = new Promise<string>((resolve, reject) => {
+      const timeout = setTimeout(() => finish(null), 120_000)
+      finish = code => {
+        clearTimeout(timeout)
+        mfa.delete(profile)
+        if (code === null) reject(new CredentialError('mfa_required', profile, 'Could not obtain AWS MFA code'))
+        else resolve(code)
+      }
+    })
+    mfa.set(profile, { requestId, result, finish })
+    try { orca.panels.post('rmq.mfaRequired', { requestId, profile, serial }) }
+    catch { finish(null) }
+    return result
+  }
+  orca.panels.handle('rmq.mfaCode', input => {
+    if (typeof input?.requestId !== 'string' || (input.code !== null && (typeof input.code !== 'string' || !/^[0-9]{6}$/.test(input.code)))) {
+      throw failure('invalid_params', 'Give an MFA request ID and a six-digit code, or cancel with null.')
+    }
+    for (const pending of mfa.values()) {
+      if (pending.requestId === input.requestId) {
+        pending.finish(input.code)
+        break
+      }
+    }
+    return ok
+  })
+  const deps = { awsEnv: makeAwsEnv({ askMfa }) }
+  profiles.setSqsTester(async (profile, aws) => {
+    try {
+      const provider = createSqsProfileProvider(profile, aws, deps)
+      return { ok: true, queues: await provider.testConnection() }
+    } catch (error) {
+      return { ok: false, error: error instanceof CredentialError || error instanceof SqsError ? error.message : 'SQS connection test failed.' }
+    }
+  })
+
   /** Settings with the active profile (saved, or detected from the workspace .env) on top. */
   async function loadProfileConnection() {
-      const settings = await orca.settings.get()
-      config = { ...DEFAULT_CONFIG }
-      for (const key of Object.keys(config) as (keyof Config)[]) {
-        const value = settings[key]
-        if (typeof value !== typeof config[key]) continue
-        if (key === 'metric' && !['messages', 'ready', 'unacked'].includes(String(value))) continue
-        if (typeof value === 'number' && (!Number.isInteger(value) || (key !== 'pollSeconds' && value < 0))) continue
-        Object.assign(config, { [key]: value })
-      }
-      config.pollSeconds = Math.max(2, Math.min(300, config.pollSeconds))
-      const active = await profiles.active()
-      config = applyProfile(config, active.resolved)
-      const password = await profiles.password(active.resolved) ?? (config.username === 'guest' ? 'guest' : '')
-      const readOnly = active.resolved.profile ? active.resolved.profile.readOnly : settings.readOnly === true
-      const connectionConfig = { ...config }
-      return { config: connectionConfig, password, readOnly, active, provider: createProvider(connectionConfig, password) }
+    const settings = await orca.settings.get()
+    const base = { ...DEFAULT_CONFIG }
+    for (const key of Object.keys(base) as (keyof Config)[]) {
+      const value = settings[key]
+      if (typeof value !== typeof base[key]) continue
+      if (key === 'metric' && !['messages', 'ready', 'unacked'].includes(String(value))) continue
+      if (typeof value === 'number' && (!Number.isInteger(value) || (key !== 'pollSeconds' && value < 0))) continue
+      Object.assign(base, { [key]: value })
+    }
+    const active = await profiles.active()
+    const profile = active.resolved.profile
+    const isSqs = profileKind(profile) === 'sqs'
+    if (isSqs && base.pollSeconds === DEFAULT_CONFIG.pollSeconds) base.pollSeconds = 30
+    base.pollSeconds = Math.max(2, Math.min(300, base.pollSeconds))
+    const config = applyProfile(base, active.resolved)
+    const password = isSqs ? '' : await profiles.password(active.resolved) ?? (config.username === 'guest' ? 'guest' : '')
+    const readOnly = profile ? profile.readOnly : settings.readOnly === true
+    const secrets = { password, aws: isSqs ? await profiles.awsSecret(active.resolved) : null }
+    return {
+      config, password, readOnly, active,
+      // Profile settings remain accessible even when the provider cannot be built (e.g. missing keys).
+      get provider() {
+        if (profile?.kind !== 'sqs') return makeProvider(profile, config, secrets, deps)
+        const settingsHash = createHash('sha256').update(JSON.stringify([profile, config, secrets.aws])).digest('hex')
+        const cached = cachedSqs.get(profile.id)
+        if (cached?.settingsHash === settingsHash) return cached.provider
+        cachedSqs.delete(profile.id)
+        const provider = makeProvider(profile, config, secrets, deps)
+        cachedSqs.set(profile.id, { settingsHash, provider })
+        return provider
+      },
+    }
   }
   /** Connection for the MCP server and the panel handlers. */
   async function loadConnection() {
@@ -76,12 +140,17 @@ export default function activate(orca: OrcaWorkerApi, createProvider: typeof rab
     let broker = snapshot.broker ?? 'rabbitmq'
     let capabilities = snapshot.capabilities ?? RABBIT_CAPABILITIES
     try {
-      const { config, readOnly, active, provider } = await loadProfileConnection()
-      broker = provider.kind
-      capabilities = provider.capabilities
+      const connection = await loadProfileConnection()
+      const { readOnly, active } = connection
+      config = connection.config
       resolved = active.resolved
+      broker = profileKind(resolved.profile)
+      capabilities = broker === 'sqs' ? SQS_CAPABILITIES : RABBIT_CAPABILITIES
       if (resolvedId(resolved) !== profileId) switchProfile(resolvedId(resolved))
       profileInfo = snapshotProfile(resolved, config, readOnly, active.pinned, active.detected)
+      const { provider } = connection
+      broker = provider.kind
+      capabilities = provider.capabilities
       const watchlist = parseWatchlist(await orca.storage.get(watchlistKey(profileId)).catch(() => null))
       if (!storeLoaded) {
         storeLoaded = true
@@ -344,7 +413,10 @@ export default function activate(orca: OrcaWorkerApi, createProvider: typeof rab
   orca.commands.register('rabbitmq.refresh', async () => withProfileStatus(statusBarState(await poll()), resolved, config.url).text)
   stop = () => {
     void mcp.stop(); void defaultTapEngine.stopAll()
-    active = false; clearTimeout(timer); clearTimeout(watchTimer); subscription.dispose(); storageSubscription.dispose(); profiles.dispose()
+    active = false
+    for (const prompt of mfa.values()) prompt.finish(null)
+    cachedSqs.clear()
+    clearTimeout(timer); clearTimeout(watchTimer); subscription.dispose(); storageSubscription.dispose(); profiles.dispose()
     if (store.total.length && lastSaved < (store.total.at(-1)?.at ?? 0)) saveHistory()
   }
   void poll()
