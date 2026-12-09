@@ -599,3 +599,103 @@ test('SQS shows queue settings and requires confirmation before a guarded peek',
     assert.equal(view.find({ text: 'redelivered' }), null)
   } finally { await view.unmount() }
 })
+
+import type { RedriveRequest } from './message-tools'
+import type { MoveTask } from './protocol-sqs'
+
+test('SQS FIFO publish sends the group ID and delay', async () => {
+  const sent: PublishRequest[] = []
+  const view = await mount(panel, { host: sqsHost({
+    'rmq.publish': input => { sent.push(input); return { sent: 1, routed: 1, unrouted: 0 } }
+  }) })
+  try {
+    await openSqs(view, 'payments.fifo')
+    await view.press({ text: 'Publish' })
+    assert.ok(view.find({ label: 'Message group id' }))
+    assert.equal(view.find({ label: 'Delivery mode: persistent' }), null)
+    assert.equal(view.find({ label: 'Properties' }), null)
+    await view.type({ label: 'Payload' }, '{"id":1}')
+    await view.type({ label: 'Message group id' }, 'payments')
+    await view.type({ label: 'Delay (seconds)' }, '0', { replace: true })
+    await view.press({ type: 'Button', text: 'Publish message' })
+    assert.deepEqual(sent[0]?.sqs, { messageGroupId: 'payments', delaySeconds: 0 })
+  } finally { await view.unmount() }
+})
+
+test('SQS shows the purge cooldown after a successful purge', async () => {
+  const view = await mount(panel, { host: sqsHost({ 'rmq.purge': () => ({ ok: true }) }) })
+  try {
+    await openSqs(view, 'orders')
+    await view.press({ text: 'Purge…' })
+    await view.press({ text: 'Purge messages' })
+    await view.press({ text: 'Confirm purge of 18 messages' })
+    assert.ok(view.find({ text: /^Purge again in (60|59) s$/ }))
+  } finally { await view.unmount() }
+})
+
+test('SQS redrive starts a task and polls until it completes', async () => {
+  const sent: RedriveRequest[] = []
+  let polls = 0
+  let started = false
+  const view = await mount(panel, { host: sqsHost({
+    'rmq.redrive': input => {
+      sent.push(input)
+      started = true
+      return { method: 'move-task', taskHandle: 'demo-task', moved: 0, failed: 0, returned: 0 }
+    },
+    'rmq.moveTasks': ({ queue }) => {
+      if (!started) return { tasks: [] }
+      polls++
+      const task: MoveTask = { sourceQueue: queue, taskHandle: 'demo-task', startedAt: 1760000000000,
+        status: polls > 1 ? 'COMPLETED' : 'RUNNING', moved: polls > 1 ? 12 : 3, toMove: 12 }
+      return { tasks: [task] }
+    }
+  }) })
+  try {
+    await openSqs(view, 'orders-dlq')
+    assert.ok(view.find({ text: 'Redrive' }))
+    assert.equal(view.valueOf({ label: 'Destination queue' }), '@source')
+    assert.equal(view.find({ text: /Strip x-death/ }), null)
+    await view.type({ label: 'Max messages per second' }, '25')
+    await view.press({ text: 'Start redrive' })
+    await view.press({ text: 'Confirm redrive' })
+    assert.deepEqual(sent, [{ vhost: 'us-east-1', from: 'orders-dlq', to: '', count: 'all', stripXDeath: false, maxPerSecond: 25 }])
+    assert.ok(view.find({ text: /3 \/ 12/ }))
+    await pause(3200)
+    await view.settled()
+    assert.equal(polls, 2)
+    assert.ok(view.find({ text: /12 \/ 12/ }))
+  } finally { await view.unmount() }
+})
+
+test('SQS purge shows the worker cooldown refusal', async () => {
+  const message = 'Purge is allowed once every 60 s; try again in 42 s.'
+  const view = await mount(panel, { host: sqsHost({ 'rmq.purge': () => { throw hostError('invalid_params', message) } }) })
+  try {
+    await openSqs(view, 'orders')
+    await view.press({ text: 'Purge…' })
+    await view.press({ text: 'Purge messages' })
+    await view.press({ text: 'Confirm purge of 18 messages' })
+    assert.ok(view.summary().some(line => line.includes(message)))
+    assert.equal(view.find({ text: /^Purge again in (42|41) s$/ })?.disabled, true)
+  } finally { await view.unmount() }
+})
+
+test('SQS cancels a running move task only after confirmation', async () => {
+  let handle: string | undefined
+  const view = await mount(panel, { host: sqsHost({
+    'rmq.moveTasks': ({ queue }) => ({
+      tasks: [{ sourceQueue: queue, taskHandle: 'running-demo', startedAt: 1760000000000,
+        status: handle ? 'CANCELLED' : 'RUNNING', moved: 3, toMove: 12 }]
+    }),
+    'rmq.moveTask.cancel': input => { handle = input.taskHandle; return { moved: 3 } }
+  }) })
+  try {
+    await openSqs(view, 'orders-dlq')
+    await view.press({ text: 'Cancel task' })
+    assert.equal(handle, undefined)
+    await view.press({ text: 'Confirm cancel task' })
+    assert.equal(handle, 'running-demo')
+    assert.ok(view.find({ text: /CANCELLED · 3 \/ 12/ }))
+  } finally { await view.unmount() }
+})

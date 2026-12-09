@@ -38,7 +38,7 @@ function sizeOf(messages: ReplayMessage[]) {
     : new TextEncoder().encode(m.payload).length), 0)
 }
 
-export function PublishFromFile({ vhost, exchange, queue, onDone }: { vhost: string; exchange: string; queue?: string; onDone: () => void }) {
+export function PublishFromFile({ vhost, exchange, queue, onDone, sqs = false }: { vhost: string; exchange: string; queue?: string; sqs?: boolean; onDone: () => void }) {
   const key = targetKey(vhost, exchange, queue), id = 'replay:' + key
   const d = read(drafts)[key] ?? defaults(queue)
   const edit = (patch: Partial<Draft>) => { disarm(); update(drafts, all => ({ ...all, [key]: { ...d, ...patch } })) }
@@ -78,7 +78,7 @@ export function PublishFromFile({ vhost, exchange, queue, onDone }: { vhost: str
     <Button disabled={locked} onPress={choose}>Publish from file…</Button>
     {d.messages.length > 0 && <KitBox className="f1-form f1-panel" gap="md">
       <Text weight="medium">{d.messages.length} {d.messages.length === 1 ? 'message' : 'messages'} · first routing key {d.messages[0].routingKey || '(empty)'} · {formatBytes(sizeOf(d.messages))} total</Text>
-      <Text muted size="xs">Target: {exchange || '(AMQP default)'}{queue !== undefined ? ' → ' + queue : ''} · {vhost}</Text>
+      <Text muted size="xs">Target: {sqs ? queue : (exchange || '(AMQP default)') + (queue !== undefined ? ' → ' + queue : '')} · {vhost}</Text>
       {queue === undefined && <Checkbox label="Keep each message’s routing key" checked={d.keep} disabled={locked} onChange={keep => edit({ keep })}/>}
       {queue === undefined && <Input label={d.keep ? 'Fallback routing key' : 'Routing key for all messages'} value={d.routingKey} disabled={locked} onChange={routingKey => edit({ routingKey })}/>}
       <Select label="Rate (messages per second)" value={d.rate} disabled={locked} options={[{value:'10',label:'10'},{value:'50',label:'50'},{value:'500',label:'Unlimited (server cap: 500/s)'}]} onChange={rate => edit({ rate })}/>
