@@ -22,6 +22,7 @@ import type { Target } from './topology-model'
 import { ShellHeader, ShellTabs, ShellFooter, VIEWS, viewAvailable } from './ui/shell'
 import { KitBox, MenuButton, Button as KitButton } from './ui/kit'
 import { DeathHeader, DeathBadges, DeathReasons, loadDeathSummary, loadRedriveTargets, MoveMessages, Redrive, SqsRedrive, watchSqsMoveTasks, stopSqsMoveTasks } from './ui/redrive'
+import { MfaPrompt, setupMfa } from './ui/mfa'
 import { SqsDeathReasons } from './ui/message-search'
 import { QueuesList } from './ui/queues'
 import { ResourceList, resetResourceFilters, resetExchangeHistory } from './ui/resource-list'
@@ -239,6 +240,7 @@ export function setup(ctx: PanelContext) {
   ctx.subscriptions.push(plugin.on('rmq.navigate', handleNavigation))
   ctx.subscriptions.push(settings.onDidChange(() => { void connection().catch(e => set(issue, String(e))) }))
   ctx.subscriptions.push(setupReplay())
+  ctx.subscriptions.push(setupMfa())
   ctx.subscriptions.push(setupWatchlist())
   ctx.subscriptions.push(setupProfiles())
   if (applyCheckSeed()?.expandTopology) expandTopologyOnLoad()
@@ -332,6 +334,7 @@ export default function Panel() {
       <Row wrap><KitButton variant="primary" onPress={() => changePassword(false)}>Save password</KitButton><Button variant="outline" onPress={() => changePassword(true)}>Clear</Button></Row>
     </KitBox>}
     </KitBox>}
+    <MfaPrompt/>
     <ShellFooter interval={read(interval)} pinned={s.profile?.pinned === true} url={s.broker === 'sqs' ? undefined : read(url)} updated={read(updated)}/>
   </Stack>
 }

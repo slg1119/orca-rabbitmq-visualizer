@@ -238,3 +238,17 @@
   padding-inline-end: 46px;
   color: var(--muted);
 }
+
+.f1-mfa-dialog {
+  width: min(320px, calc(100% - 32px));
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--d-radius-lg);
+  color: var(--fg);
+  background: var(--card);
+  box-shadow: var(--f1-shadow);
+}
+
+.f1-mfa-dialog::backdrop {
+  background: rgb(0 0 0 / 45%);
+}

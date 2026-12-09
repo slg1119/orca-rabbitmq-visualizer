@@ -699,3 +699,21 @@ test('SQS cancels a running move task only after confirmation', async () => {
     assert.ok(view.find({ text: /CANCELLED · 3 \/ 12/ }))
   } finally { await view.unmount() }
 })
+
+import type { MfaCodeRequest } from './protocol-sqs'
+
+test('SQS MFA prompt returns a six-digit response or null on cancel', async () => {
+  const answers: MfaCodeRequest[] = []
+  const view = await mount(panel, { host: sqsHost({ 'rmq.mfaCode': input => { answers.push(input); return { ok: true } } }) })
+  try {
+    const prompt = { requestId: 'demo', profile: 'SQS demo', serial: 'arn:aws:iam::123456789012:mfa/demo' }
+    await view.post('rmq.mfaRequired', prompt)
+    await view.type({ label: 'MFA code' }, '01234')
+    assert.equal(view.find({ text: 'Submit code' })?.disabled, true)
+    await view.type({ label: 'MFA code' }, '5')
+    await view.press({ text: 'Submit code' })
+    await view.post('rmq.mfaRequired', { ...prompt, requestId: 'second' })
+    await view.press({ text: 'Cancel MFA' })
+    assert.deepEqual(answers, [{ requestId: 'demo', code: '012345' }, { requestId: 'second', code: null }])
+  } finally { await view.unmount() }
+})
