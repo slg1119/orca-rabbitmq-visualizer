@@ -34,7 +34,6 @@ export type ProfileDeps = {
 
 /** How long the first poll waits for the startup .env detection, so it starts on the right broker. */
 const FIRST_DETECTION_WAIT_MS = 1500
-const SQS_NOT_WIRED = 'SQS connection is not wired yet.'
 
 type AwsSecret = { secretAccessKey: string; sessionToken?: string }
 type SqsTester = (profile: Profile, secret: AwsSecret | null) => Promise<SqsTestResult>
@@ -138,9 +137,7 @@ export function createProfiles(orca: OrcaWorkerApi) {
       await Promise.race([first, new Promise(resolve => setTimeout(resolve, FIRST_DETECTION_WAIT_MS))])
     }
     const { profiles, activeId, pinned } = await stored()
-    // Until Wave 2b supplies the tester and connection together, only RabbitMQ can poll.
-    const available = sqsTester ? profiles : profiles.filter(p => profileKind(p) === 'rabbitmq')
-    return { resolved: resolveProfile({ profiles: available, activeId, pinned, detected }), pinned, detected }
+    return { resolved: resolveProfile({ profiles, activeId, pinned, detected }), pinned, detected }
   }
 
   /** The active profile's password, or null when none is stored (the caller falls back as before). */
@@ -159,11 +156,11 @@ export function createProfiles(orca: OrcaWorkerApi) {
     } catch { return null }
   }
 
-  /** Wave 2b registers the SQS connection tester alongside the provider wiring. */
+  /** Installs the connection probe for saved and draft SQS profiles. */
   function setSqsTester(test: SqsTester): void { sqsTester = test }
 
   async function testSqs(profile: Profile, input?: Pick<ProfileInput, 'secretAccessKey' | 'sessionToken'>): Promise<SqsTestResult> {
-    if (!sqsTester) return { ok: false, error: SQS_NOT_WIRED }
+    if (!sqsTester) return { ok: false, error: 'SQS connection test is unavailable.' }
     const storedSecret = await awsSecret({ kind: 'saved', profile })
     const secret = profile.sqs?.auth === 'keys' ? awsCredentials(input ?? {}, storedSecret) : null
     try {
@@ -208,7 +205,6 @@ export function createProfiles(orca: OrcaWorkerApi) {
       const checked = validateProfile(input, profiles)
       if ('error' in checked) throw failure('invalid_params', checked.error)
       const profile = checked.profile
-      if (input.activate && profile.kind === 'sqs' && !sqsTester) throw failure('not_permitted', SQS_NOT_WIRED)
       const next = profiles.some(p => p.id === profile.id) ? profiles.map(p => p.id === profile.id ? profile : p) : [...profiles, profile]
       if (input.kind === 'sqs' && profile.sqs?.auth === 'keys') {
         const secret = awsCredentials(input, await awsSecret({ kind: 'saved', profile }))
@@ -256,7 +252,6 @@ export function createProfiles(orca: OrcaWorkerApi) {
       if (typeof id !== 'string') throw failure('invalid_params', 'id must be a string.')
       if (input.pinned !== undefined && typeof input.pinned !== 'boolean') throw failure('invalid_params', 'pinned must be a boolean.')
       const { profiles, pinned } = await stored()
-      if (!sqsTester && profiles.some(p => p.id === id && p.kind === 'sqs')) throw failure('not_permitted', SQS_NOT_WIRED)
       if (detected && id === detected.id) await orca.storage.set(PINNED_PROFILE_KEY, false)
       else if (id === DEFAULT_PROFILE_ID || profiles.some(p => p.id === id)) await activate(id, input.pinned ?? (detected ? true : pinned))
       else throw failure('invalid_params', `No profile "${id}".`)
@@ -267,7 +262,6 @@ export function createProfiles(orca: OrcaWorkerApi) {
     orca.panels.handle('rmq.testProfile', async (input: TestProfileInput): Promise<TestProfileResult> => {
       if (!input || typeof input !== 'object') throw failure('invalid_params', 'Give a profile id or url/username.')
       if (input.kind === 'sqs') {
-        if (!sqsTester) return { ok: false, error: SQS_NOT_WIRED }
         const profiles = input.id === undefined ? [] : (await stored()).profiles.filter(p => p.id === input.id)
         const name = typeof input.name === 'string' ? input.name.trim() : ''
         const checked = validateProfile({ ...input, name: name || 'Amazon SQS' }, profiles)

@@ -2,6 +2,8 @@ import { assert, mockHost, mountWorker, test } from 'orca/testing'
 import * as main from './worker'
 import { SQS_CAPABILITIES } from './broker/provider'
 import type { SqsProvider } from './sqs/provider'
+import type { AwsEnv } from './sqs/credentials'
+import type { MfaRequired } from './protocol-sqs'
 
 function mountSqs(overrides: Partial<SqsProvider> = {}, readOnly = false) {
   const unexpected = async () => { throw new Error('Unexpected SQS provider call') }
@@ -341,3 +343,54 @@ test('topology writes respect readOnly', async () => {
     assert.equal(stub.calls.length, 0)
   } finally { await worker.deactivate(); stub.restore() }
 })
+
+test('SQS role tests share one MFA prompt, and a matching answer lets both continue', async () => {
+  await testMfa(false)
+})
+
+test('cancelling the SQS MFA prompt returns the credential error without contacting STS', async () => {
+  await testMfa(true)
+})
+
+async function testMfa(cancel: boolean) {
+  const requests: string[] = []
+  const originalFetch = globalThis.fetch
+  globalThis.fetch = async input => new Response(String(input).includes('/api/overview') ? '{}' : '[]')
+  const now = Date.parse('2026-12-09T00:00:00Z')
+  const serial = 'arn:aws:iam::123456789012:mfa/test'
+  const awsEnv: AwsEnv = {
+    home: '/fictional', env: {}, now: () => now,
+    readFile: async path => path.endsWith('/config')
+      ? `[profile test-role]\nrole_arn=arn:aws:iam::123456789012:role/Test\nsource_profile=base\nmfa_serial=${serial}\n`
+      : '[base]\naws_access_key_id=AKIDEXAMPLE\naws_secret_access_key=fictional-test-secret\n',
+    fetch: async (url, init) => {
+      requests.push(url)
+      if (url === 'http://sqs.test/') return Response.json({ QueueUrls: ['http://sqs.test/123456789012/orders'] })
+      if (new URLSearchParams(init.body).get('TokenCode') !== '123456') return new Response('', { status: 403 })
+      return new Response('<Credentials><AccessKeyId>AKIDEXAMPLE</AccessKeyId><SecretAccessKey>fictional-role-secret</SecretAccessKey><SessionToken>fictional-role-token</SessionToken><Expiration>2026-12-10T00:00:00Z</Expiration></Credentials>')
+    },
+    runProcess: async () => { throw new Error('Unexpected process call') },
+  }
+  const worker = await mountWorker({
+    ...main,
+    default: orca => main.default(orca, undefined, opts => ({ ...awsEnv, askMfa: opts?.askMfa })),
+  }, { host: mockHost({ results: { 'workspace.readContext': null } }) })
+  try {
+    const draft = { kind: 'sqs' as const, sqs: { region: 'us-east-1', auth: 'profile' as const, awsProfile: 'test-role', endpoint: 'http://sqs.test' } }
+    const first = worker.request('rmq.testProfile', draft)
+    const second = worker.request('rmq.testProfile', draft)
+    const prompts = () => worker.posts.filter(p => p.event === 'rmq.mfaRequired')
+    // Let both requests reach shared credential prompting before answering.
+    await new Promise(resolve => setTimeout(resolve, 0))
+    assert.equal(prompts().length, 1)
+    const { requestId, ...prompt } = prompts()[0].payload as MfaRequired
+    assert.deepEqual(prompt, { profile: 'test-role', serial })
+    await worker.request('rmq.mfaCode', { requestId: 'unrelated', code: '123456' })
+    assert.deepEqual(requests, [])
+    await worker.request('rmq.mfaCode', { requestId, code: cancel ? null : '123456' })
+    const expected = cancel ? { ok: false, error: 'Could not obtain AWS MFA code' } : { ok: true, queues: 1 }
+    assert.deepEqual(await Promise.all([first, second]), [expected, expected])
+    assert.equal(requests.length, cancel ? 0 : 4)
+    assert.equal(JSON.stringify([worker.posts, worker.logs]).includes('123456"'), false)
+  } finally { await worker.deactivate(); globalThis.fetch = originalFetch }
+}

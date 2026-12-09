@@ -1,6 +1,6 @@
 import type { Config } from '../model'
 import type { Profile } from '../profiles'
-import type { FetchLike } from '../sqs/client'
+import { sqsClient, type FetchLike } from '../sqs/client'
 import { CredentialError, createCredentialProvider, type AwsEnv, type CredentialSource } from '../sqs/credentials'
 import { sqsProvider } from '../sqs/provider'
 import type { BrokerProvider } from './provider'
@@ -23,10 +23,22 @@ export function credentialSource(profile: Profile, aws: AwsSecret | null): Crede
 }
 
 export function createProvider(profile: Profile | null, config: Config, secrets: { password: string; aws: AwsSecret | null }, deps: ProviderDeps): BrokerProvider {
-  if (profile?.kind !== 'sqs') return rabbitProvider(config, secrets.password)
+  return profile?.kind === 'sqs'
+    ? createSqsProfileProvider(profile, secrets.aws, deps)
+    : rabbitProvider(config, secrets.password)
+}
 
-  const credentials = createCredentialProvider(credentialSource(profile, secrets.aws), deps.awsEnv)
+/** Also supports a single cheap connection probe for saved or draft profile settings. */
+export function createSqsProfileProvider(profile: Profile, aws: AwsSecret | null, { awsEnv, fetch = awsEnv.fetch }: ProviderDeps) {
+  const credentials = createCredentialProvider(credentialSource(profile, aws), awsEnv)
   const sqs = profile.sqs!
-  return sqsProvider({ ...sqs, cloudwatchRates: sqs.cloudwatchRates ?? false }, credentials,
-    { fetch: deps.fetch, now: deps.awsEnv.now })
+  const config = { ...sqs, cloudwatchRates: sqs.cloudwatchRates ?? false }
+  const transport = { fetch, now: awsEnv.now }
+  return Object.assign(sqsProvider(config, credentials, transport), {
+    async testConnection(): Promise<number> {
+      const client = sqsClient(config, credentials, transport)
+      const result = await client.call<{ QueueUrls?: string[] }>('ListQueues', { MaxResults: 1 })
+      return result.QueueUrls?.length ?? 0
+    },
+  })
 }
