@@ -52,7 +52,9 @@ export function signRequest(input: SignInput): Record<string, string> {
   const canonicalHeaders = names.map(name => `${name}:${headers[name]}\n`).join('')
   const path = url.pathname.split('/').map(segment => encode(decodeURIComponent(segment))).join('/') || '/'
   const query: [string, string][] = []
-  url.searchParams.forEach((value, name) => query.push([encode(name), encode(value)]))
+  // A raw plus in a URI query is a plus. URLSearchParams normally treats it as form-encoded space.
+  const params = new URLSearchParams(url.search.replace(/\+/g, '%2B'))
+  params.forEach((value, name) => query.push([encode(name), encode(value)]))
   // Sort encoded names and then values, before adding the '=' delimiter.
   query.sort(([leftName, leftValue], [rightName, rightValue]) => {
     if (leftName !== rightName) return leftName < rightName ? -1 : 1

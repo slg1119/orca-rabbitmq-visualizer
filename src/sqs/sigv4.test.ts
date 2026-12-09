@@ -44,11 +44,18 @@ test('SigV4 matches the SQS JSON vector and signs its session token', () => {
 })
 
 test('SigV4 sorts duplicate query keys by value', () => {
-  assert.equal(signRequest({ ...vanilla, url: `${vanilla.url}?b=2&a=1&a=0` }).authorization,
-    signRequest({ ...vanilla, url: `${vanilla.url}?a=0&a=1&b=2` }).authorization)
+  const headers = signRequest({ ...vanilla, url: `${vanilla.url}?b=2&a=1&a=0` })
+  // The signed canonical query is a=0&a=1&b=2.
+  assert.match(headers.authorization, /Signature=dd8989ad10d82ea70aa7459f287d94a3f9b1395e5652d0d4bfc536b8fb4279f7$/)
+})
+
+test('SigV4 canonicalizes a literal query plus as %2B', () => {
+  assert.equal(signRequest({ ...vanilla, url: `${vanilla.url}?prefix=a+b` }).authorization,
+    signRequest({ ...vanilla, url: `${vanilla.url}?prefix=a%2Bb` }).authorization)
 })
 
 test('SigV4 encodes path segments and normalizes header whitespace', () => {
-  assert.equal(signRequest({ ...vanilla, url: `${vanilla.url}foo bar/`, headers: { 'X-Example': '  one\t  two ' } }).authorization,
-    signRequest({ ...vanilla, url: `${vanilla.url}foo%20bar/`, headers: { 'x-example': 'one two' } }).authorization)
+  const headers = signRequest({ ...vanilla, url: `${vanilla.url}foo bar/`, headers: { 'X-Example': '  one\t  two ' } })
+  // The signed path is /foo%20bar/ and the canonical header value is one two.
+  assert.match(headers.authorization, /Signature=e38f6a8970d6fcabe5105304899be3d40305dac01126a5a1010047dfa7b24d87$/)
 })
