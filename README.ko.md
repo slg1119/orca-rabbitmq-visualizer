@@ -4,11 +4,11 @@
 
 [English](README.md) | **한국어**
 
-<img src="assets/cover.png" alt="RabbitMQ Visualizer: 데모 브로커의 상태 표시줄 항목과 겹쳐 놓은 패널" width="100%">
+<img src="assets/cover.png" alt="Queue Visualizer: 데모 브로커의 상태 표시줄 항목과 겹쳐 놓은 패널" width="100%">
 
-<h1><img src="assets/icon.png" alt="" width="40" align="center">&nbsp;RabbitMQ Visualizer</h1>
+<h1><img src="assets/icon.png" alt="" width="40" align="center">&nbsp;Queue Visualizer: RabbitMQ &amp; SQS</h1>
 
-<p><b>RabbitMQ 브로커를 Orca 안에서 바로.</b><br>
+<p><b>Orca에서 RabbitMQ와 Amazon SQS를 바로 관리하세요.</b><br>
 실시간 상태 표시줄, 사이드바 관리 콘솔, DLQ 재처리, 에이전트용 MCP 서버.</p>
 
 <p>
@@ -23,6 +23,7 @@
 <p>
 <a href="#-빠른-시작">빠른 시작</a> ·
 <a href="#-기능">기능</a> ·
+<a href="#amazon-sqs">Amazon SQS</a> ·
 <a href="#-스크린샷">스크린샷</a> ·
 <a href="#%EF%B8%8F-설정">설정</a> ·
 <a href="#-에이전트용-mcp-서버">MCP</a> ·
@@ -36,7 +37,7 @@
 ## 왜 필요한가
 
 코드에 집중하는 동안 큐는 쌓이고, RabbitMQ Management UI는 잊어버린 브라우저 탭에 있습니다.
-RabbitMQ Visualizer는 브로커를 지금 일하는 곳으로 가져옵니다. DLQ가 차면 노랗게 바뀌는 상태 표시줄 항목과,
+Queue Visualizer는 브로커를 지금 일하는 곳으로 가져옵니다. DLQ가 차면 노랗게 바뀌는 상태 표시줄 항목과,
 큐를 살펴보고 테스트 메시지를 보내고 dead letter를 읽고 되돌리는 사이드바 콘솔을 Orca를 떠나지 않고 씁니다.
 코딩 에이전트도 로컬 MCP 서버로 같은 화면을 보며, 쓰기는 직접 허용할 때까지 꺼져 있습니다.
 
@@ -104,6 +105,9 @@ RabbitMQ Visualizer는 브로커를 지금 일하는 곳으로 가져옵니다. 
 <td><img src="assets/screenshots/05-dlq-watchlist.png" alt="감시 큐, 알림, x-death로 확인한 메시지 실패 원인"><p align="center"><sub><b>DLQ 재처리, 감시 큐, 알림</b></sub></p></td>
 <td><img src="assets/screenshots/06-mcp-agents.png" alt="MCP 도구와 에이전트 대화"><p align="center"><sub><b>에이전트용 MCP 도구</b></sub></p></td>
 </tr>
+<tr>
+<td colspan="2"><img src="assets/screenshots/07-sqs.png" alt="FIFO와 지연 메시지가 표시된 SQS 개요와 DLQ 이동 작업"><p align="center"><sub><b>Amazon SQS 개요와 DLQ 재처리</b></sub></p></td>
+</tr>
 </table>
 
 <sub>모든 스크린샷은 가상 데이터를 사용합니다.</sub>
@@ -122,7 +126,7 @@ RabbitMQ Visualizer는 브로커를 지금 일하는 곳으로 가져옵니다. 
 3. **패널 열기**: 상태 표시줄의 RabbitMQ 항목을 클릭하거나 명령 팔레트에서 **RabbitMQ: Toggle panel**을 실행합니다(**RabbitMQ: Refresh now**는 즉시 폴링).
    기본값은 `http://localhost:15672`, 사용자 `guest`입니다.
 4. **비밀번호 설정**: 패널의 **Connection** 섹션에서 넣습니다. Orca의 암호화된 secret 저장소에 보관되며, **Clear**를 누르면 기본 비밀번호 동작으로 돌아갑니다.
-5. 다른 브로커는 **Settings → Plugins → RabbitMQ Visualizer**에서 바꾸거나 [브로커 프로필](#-브로커-프로필과-워크스페이스-env-감지)을 추가합니다.
+5. 다른 브로커는 **Settings → Plugins → Queue Visualizer**에서 바꾸거나 [브로커 프로필](#-브로커-프로필과-워크스페이스-env-감지)을 추가합니다.
 
 > Orca **1.4.276** 이상 데스크톱 플러그인입니다. npm 설치도 빌드 단계도 없습니다.
 
@@ -217,9 +221,23 @@ RabbitMQ Visualizer는 브로커를 지금 일하는 곳으로 가져옵니다. 
   - 찾으면 저장하지 않는 임시 프로필 `Workspace: <워크스페이스 이름>`이 되어, 그 워크스페이스가 포커스된 동안 자동으로 활성화됩니다. 비밀번호는 워커 메모리에만 있습니다. 헤더에 **Detected from .env** 배지와 **Save as profile** 버튼(비밀번호까지 secrets에 저장)이 나옵니다.
   - **Pin profile** 스위치(저장소 `pinnedProfile`)를 켜거나 Select에서 저장된 프로필이나 Default를 직접 고르면 감지된 프로필보다 선택한 프로필이 우선합니다. Select에서 감지된 프로필을 고르면 고정이 풀립니다.
 
+## Amazon SQS
+
+패널에서 **Profiles → Add profile → Amazon SQS**를 엽니다. `us-east-1` 같은 리전을 입력합니다. **Access keys**를 선택해 액세스 키와 필요한 경우 세션 토큰을 입력하거나, **AWS profile**을 선택해 `~/.aws`의 프로필 이름을 입력합니다. 비밀 액세스 키와 세션 토큰은 Orca의 암호화된 비밀 저장소에 보관합니다.
+
+AWS 프로필은 AssumeRole, MFA 코드 입력, 캐시된 IAM Identity Center(SSO) 세션, `credential_process`를 지원합니다. SSO 세션이 만료되면 `aws sso login --profile <name>`으로 갱신하세요. LocalStack이나 ElasticMQ를 쓸 때는 엔드포인트를 지정할 수 있습니다. 큐 이름 접두사를 입력하면 조회 대상을 좁힐 수 있습니다. 연결을 테스트한 뒤 프로필을 저장하고 선택합니다.
+
+- **큐와 알림** — 개요, 큐 상세, DLQ를 볼 수 있습니다. 큐를 감시하고 임계값을 설정하며 메시지 적체 추이를 확인할 수 있습니다. 메시지 발행, 조회, 비우기, 큐 생성과 삭제, DLQ 재처리도 지원합니다. 읽기 전용 모드와 확인 절차가 적용됩니다. Topology, Flow, Cluster, Connections, Channels, Admin, exchange와 binding, Live tap, 스트림 조회, definitions 비교, `x-death` 상세는 RabbitMQ에서만 지원합니다. SQS에서 consumer 수는 **—**로 표시합니다.
+- **폴링** — SQS 기본 간격은 30초입니다. 폴링할 때 큐 목록을 가져오고 각 큐의 속성을 한 번씩 읽습니다. 프로필 편집 화면은 간격과 큐 수로 하루 요청 예상치를 계산합니다. 기본 간격으로 큐 4개를 조회하면 하루 약 14,400건입니다.
+- **CloudWatch 속도 지표** — 기본값은 꺼짐입니다. 켜면 5분마다 발행·삭제 속도와 가장 오래된 메시지의 경과 시간을 가져옵니다. 플러그인의 비용 예상치는 큐당 월 약 $0.17입니다. 끈 상태에서도 적체 추이는 표시되며 속도는 **—**로 표시됩니다.
+- **메시지 미리보기** — 메시지가 즉시 다시 보여도 SQS의 수신 횟수는 늘어납니다. 재처리 정책이 있는 큐에서는 패널이 수신 횟수 한도를 보여주고 미리보기 전에 두 단계 확인을 받습니다. 검색용 조회에도 같은 제한이 적용됩니다. MCP는 이 큐의 미리보기를 거부합니다.
+- **FIFO 발행** — `payments.fifo` 같은 큐에는 메시지 그룹 ID를 입력합니다. 콘텐츠 기반 중복 제거를 끈 경우 중복 제거 ID도 입력합니다. 표준 큐에서는 메시지별 지연 시간을 설정할 수 있습니다. 헤더는 SQS 메시지 속성으로 전달됩니다.
+- **큐 비우기** — SQS에서는 큐마다 60초에 한 번만 비울 수 있습니다. 패널이 남은 대기 시간을 표시합니다.
+- **DLQ 재처리** — 이동 작업은 `orders-dlq` 같은 DLQ의 모든 메시지를 원래 큐나 지정한 대상으로 옮깁니다. 속도 제한을 설정할 수 있고 패널에서 진행 상태를 확인하거나 작업을 취소할 수 있습니다.
+
 ## ⚙️ 설정
 
-**Settings → Plugins → RabbitMQ Visualizer**에서 바꿉니다. 임계값은 0이면 꺼집니다. 기본값은 로컬 개발 브로커이며, 원격 연결에는 HTTPS를 쓰세요. 비밀번호는 설정이 아니라 패널의 Connection 섹션(또는 프로필)에서 넣습니다.
+**Settings → Plugins → Queue Visualizer**에서 바꿉니다. 임계값은 0이면 꺼집니다. 기본값은 로컬 개발 브로커이며, 원격 연결에는 HTTPS를 쓰세요. 비밀번호는 설정이 아니라 패널의 Connection 섹션(또는 프로필)에서 넣습니다.
 
 | 키 | 설정 이름 | 기본값 | 설명 |
 | --- | --- | --- | --- |
@@ -243,9 +261,20 @@ RabbitMQ Visualizer는 브로커를 지금 일하는 곳으로 가져옵니다. 
 
 ## 🤖 에이전트용 MCP 서버
 
-플러그인이 켜져 있는 동안 워커가 **`http://127.0.0.1:15690/mcp`**에 MCP 서버(Streamable HTTP, JSON 응답 전용)를 띄우고, 매니페스트의 `contributes.mcpServers`로 Orca에 `rabbitmq`라는 이름으로 등록합니다. Orca가 띄우는 에이전트가 이 서버의 도구로 로컬 RabbitMQ를 조회하고 다룰 수 있습니다.
+플러그인이 켜져 있는 동안 워커가 **`http://127.0.0.1:15690/mcp`**에 MCP 서버(Streamable HTTP, JSON 응답 전용)를 띄우고, 매니페스트의 `contributes.mcpServers`로 Orca에 `rabbitmq`라는 이름으로 등록합니다. Orca가 띄우는 에이전트는 활성 RabbitMQ 또는 SQS 프로필에서 이 도구를 쓸 수 있습니다.
 
 **켜는 법**: Settings → MCP servers → **From plugins** → `rabbitmq`에서 쓸 에이전트와 워크스페이스를 고릅니다. 새 워크스페이스에는 기본으로 켜져 있습니다. `orca mcp list`로 등록 여부를 확인할 수 있습니다.
+
+| 도구 | 권한 | 하는 일 |
+| --- | --- | --- |
+| `queue_overview` | 읽기 | 브로커 상태, 합계, DLQ와 감시 큐를 조회합니다. |
+| `queue_list` | 읽기 | 큐를 메시지 수 순서로 조회합니다. SQS에서는 FIFO 여부와 지연 메시지 수도 표시합니다. |
+| `queue_get` | 읽기 | 큐 하나의 상세 정보를 조회합니다. |
+| `queue_peek` | 읽기 | 메시지를 미리 보고 큐에 돌려놓습니다. SQS에서는 재처리 정책이 있는 큐를 거부합니다. |
+| `queue_publish` | 쓰기 · 허용 필요 | 큐에 발행합니다. SQS FIFO 필드와 지연 시간을 지원합니다. |
+| `queue_redrive` | 쓰기 · 허용 필요 | DLQ를 재처리합니다. SQS에서는 이동 작업을 시작하고 작업 핸들을 반환합니다. |
+
+기존 `rabbitmq_*` 이름도 계속 쓸 수 있습니다. 아래 도구는 기존 RabbitMQ 입력 형식을 유지합니다. RabbitMQ 전용 작업은 RabbitMQ 프로필에서 쓸 수 있습니다.
 
 | 도구 | 권한 | 하는 일 |
 | --- | --- | --- |
@@ -264,7 +293,7 @@ RabbitMQ Visualizer는 브로커를 지금 일하는 곳으로 가져옵니다. 
 
 ```sh
 curl -s http://127.0.0.1:15690/mcp -H 'content-type: application/json' \
-  -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"rabbitmq_list_queues","arguments":{"nonEmptyOnly":true,"limit":5}}}'
+  -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"queue_list","arguments":{"nonEmptyOnly":true,"limit":5}}}'
 ```
 
 ## 🛡️ 안전과 권한
