@@ -285,24 +285,10 @@ curl -s http://127.0.0.1:15690/mcp -H 'content-type: application/json' \
 
 ## 🧩 동작 방식
 
-```mermaid
-flowchart LR
-  subgraph Orca
-    SB["상태 표시줄 항목"]
-    P["RabbitMQ 패널"]
-    A["에이전트"]
-  end
-  subgraph W["플러그인 워커 (Node.js)"]
-    POLL["폴러와 요청 핸들러<br/>스냅샷 · 추세 · 알림"]
-    MCP["MCP 서버<br/>127.0.0.1:15690/mcp"]
-  end
-  RMQ[("RabbitMQ<br/>Management API")]
-  POLL -- "상태 표시줄 갱신" --> SB
-  P <-- "plugin.request / rmq.updated" --> POLL
-  A -- "tools/call" --> MCP
-  MCP --> POLL
-  POLL <-- "HTTP" --> RMQ
-```
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/diagrams/architecture.ko.dark.png">
+  <img src="assets/diagrams/architecture.ko.light.png" alt="Orca의 상태 표시줄, 패널, 에이전트가 플러그인 워커(폴러, 요청 핸들러, 127.0.0.1:15690 MCP 서버)와 통신하고, 워커는 HTTP와 AMQP로 RabbitMQ를 읽으며 기록·프로필·비밀값을 Orca 저장소에 둡니다">
+</picture>
 
 워커가 Management API를 폴링해 하나의 스냅샷(레벨, DLQ, 감시 큐, 추세)을 만들고, 상태 표시줄을 갱신하고 패널에 보냅니다. 패널은 상세, 목록, 토폴로지, Admin 데이터와 관리 동작을 `plugin.request`로 워커에 요청합니다. MCP 서버는 같은 워커 안에서 돌며 연결과 안전 검사를 공유합니다.
 

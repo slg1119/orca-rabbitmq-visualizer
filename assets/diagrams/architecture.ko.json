@@ -1,0 +1,204 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "Orca용 RabbitMQ Visualizer 동작 방식",
+    "quality_profile": "showcase"
+  },
+  "components": [
+    {
+      "id": "statusbar",
+      "type": "frontend",
+      "label": "상태 표시줄 항목",
+      "sublabel": "상태 · 메시지 · DLQ",
+      "pos": [
+        40,
+        60
+      ],
+      "size": [
+        170,
+        64
+      ]
+    },
+    {
+      "id": "panel",
+      "type": "frontend",
+      "label": "RabbitMQ 패널",
+      "sublabel": "html 패널",
+      "pos": [
+        40,
+        210
+      ],
+      "size": [
+        170,
+        80
+      ]
+    },
+    {
+      "id": "agents",
+      "type": "external",
+      "label": "에이전트",
+      "sublabel": "Orca 에이전트",
+      "pos": [
+        40,
+        380
+      ],
+      "size": [
+        170,
+        64
+      ]
+    },
+    {
+      "id": "store",
+      "type": "security",
+      "label": "Orca 저장소",
+      "sublabel": "기록 · 프로필 · 비밀값",
+      "pos": [
+        400,
+        60
+      ],
+      "size": [
+        220,
+        64
+      ]
+    },
+    {
+      "id": "core",
+      "type": "backend",
+      "label": "폴러와 요청 핸들러",
+      "sublabel": "스냅샷 · 추세 · 알림 · rmq.*",
+      "pos": [
+        400,
+        210
+      ],
+      "size": [
+        220,
+        80
+      ]
+    },
+    {
+      "id": "mcp",
+      "type": "backend",
+      "label": "MCP 서버",
+      "sublabel": "127.0.0.1:15690/mcp",
+      "pos": [
+        420,
+        380
+      ],
+      "size": [
+        180,
+        64
+      ]
+    },
+    {
+      "id": "broker",
+      "type": "database",
+      "label": "RabbitMQ",
+      "sublabel": "Management API · AMQP",
+      "pos": [
+        790,
+        218
+      ],
+      "size": [
+        200,
+        64
+      ]
+    }
+  ],
+  "boundaries": [
+    {
+      "kind": "region",
+      "label": "Orca",
+      "wraps": [
+        "statusbar",
+        "panel",
+        "agents"
+      ]
+    },
+    {
+      "kind": "region",
+      "label": "플러그인 워커 (Node.js)",
+      "wraps": [
+        "core",
+        "mcp"
+      ]
+    }
+  ],
+  "connections": [
+    {
+      "id": "core-broker",
+      "from": "core",
+      "to": "broker",
+      "label": "HTTP · AMQP",
+      "variant": "emphasis"
+    },
+    {
+      "id": "panel-request",
+      "from": "panel",
+      "to": "core",
+      "label": "plugin.request"
+    },
+    {
+      "id": "snapshot-event",
+      "from": "core",
+      "to": "panel",
+      "label": "rmq.updated",
+      "fromSide": "bottom",
+      "toSide": "bottom"
+    },
+    {
+      "id": "status-text",
+      "from": "core",
+      "to": "statusbar",
+      "label": "상태 텍스트",
+      "fromSide": "top",
+      "toSide": "right"
+    },
+    {
+      "id": "agent-call",
+      "from": "agents",
+      "to": "mcp",
+      "label": "tools/call"
+    },
+    {
+      "id": "mcp-core",
+      "from": "mcp",
+      "to": "core",
+      "label": "같은 안전장치"
+    },
+    {
+      "id": "core-store",
+      "from": "core",
+      "to": "store",
+      "label": "저장",
+      "variant": "security",
+      "labelDy": -22
+    }
+  ],
+  "cards": [
+    {
+      "dot": "emerald",
+      "title": "워커",
+      "items": [
+        "Management API를 폴링해 스냅샷 하나를 만듭니다",
+        "패널의 rmq.* 요청에 답합니다"
+      ]
+    },
+    {
+      "dot": "violet",
+      "title": "에이전트",
+      "items": [
+        "MCP 서버도 같은 워커에서 돕니다",
+        "publish와 redrive는 허용하기 전까지 꺼져 있습니다"
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "안전",
+      "items": [
+        "읽기 전용 모드면 워커가 모든 변경을 거부합니다",
+        "비밀번호는 Orca 비밀 저장소 밖으로 나가지 않습니다"
+      ]
+    }
+  ]
+}

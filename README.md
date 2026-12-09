@@ -285,24 +285,10 @@ curl -s http://127.0.0.1:15690/mcp -H 'content-type: application/json' \
 
 ## 🧩 How it works
 
-```mermaid
-flowchart LR
-  subgraph Orca
-    SB["Status bar item"]
-    P["RabbitMQ panel"]
-    A["Agents"]
-  end
-  subgraph W["Plugin worker (Node.js)"]
-    POLL["Poller and request handlers<br/>snapshot · trends · alerts"]
-    MCP["MCP server<br/>127.0.0.1:15690/mcp"]
-  end
-  RMQ[("RabbitMQ<br/>Management API")]
-  POLL -- "status bar updates" --> SB
-  P <-- "plugin.request / rmq.updated" --> POLL
-  A -- "tools/call" --> MCP
-  MCP --> POLL
-  POLL <-- "HTTP" --> RMQ
-```
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/diagrams/architecture.en.dark.png">
+  <img src="assets/diagrams/architecture.en.light.png" alt="Orca status bar, panel and agents talk to the plugin worker (poller, request handlers, MCP server on 127.0.0.1:15690), which reads RabbitMQ over HTTP and AMQP and keeps history, profiles and secrets in Orca storage">
+</picture>
 
 The worker polls the Management API, builds one snapshot (levels, DLQs, watched queues, trends), updates the status bar and posts the snapshot to the panel. The panel asks the worker for details, lists, topology, admin data and actions with `plugin.request`. The MCP server runs in the same worker and shares its connection and safety checks.
 

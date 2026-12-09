@@ -1,0 +1,205 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "RabbitMQ Visualizer for Orca: how it works",
+    "locale": "en",
+    "quality_profile": "showcase"
+  },
+  "components": [
+    {
+      "id": "statusbar",
+      "type": "frontend",
+      "label": "Status bar item",
+      "sublabel": "level · msgs · DLQ",
+      "pos": [
+        40,
+        60
+      ],
+      "size": [
+        170,
+        64
+      ]
+    },
+    {
+      "id": "panel",
+      "type": "frontend",
+      "label": "RabbitMQ panel",
+      "sublabel": "html panel",
+      "pos": [
+        40,
+        210
+      ],
+      "size": [
+        170,
+        80
+      ]
+    },
+    {
+      "id": "agents",
+      "type": "external",
+      "label": "Agents",
+      "sublabel": "Orca agents",
+      "pos": [
+        40,
+        380
+      ],
+      "size": [
+        170,
+        64
+      ]
+    },
+    {
+      "id": "store",
+      "type": "security",
+      "label": "Orca storage",
+      "sublabel": "history · profiles · secrets",
+      "pos": [
+        400,
+        60
+      ],
+      "size": [
+        220,
+        64
+      ]
+    },
+    {
+      "id": "core",
+      "type": "backend",
+      "label": "Poller and handlers",
+      "sublabel": "snapshot · trends · alerts · rmq.*",
+      "pos": [
+        400,
+        210
+      ],
+      "size": [
+        220,
+        80
+      ]
+    },
+    {
+      "id": "mcp",
+      "type": "backend",
+      "label": "MCP server",
+      "sublabel": "127.0.0.1:15690/mcp",
+      "pos": [
+        420,
+        380
+      ],
+      "size": [
+        180,
+        64
+      ]
+    },
+    {
+      "id": "broker",
+      "type": "database",
+      "label": "RabbitMQ",
+      "sublabel": "Management API · AMQP",
+      "pos": [
+        790,
+        218
+      ],
+      "size": [
+        200,
+        64
+      ]
+    }
+  ],
+  "boundaries": [
+    {
+      "kind": "region",
+      "label": "Orca",
+      "wraps": [
+        "statusbar",
+        "panel",
+        "agents"
+      ]
+    },
+    {
+      "kind": "region",
+      "label": "Plugin worker (Node.js)",
+      "wraps": [
+        "core",
+        "mcp"
+      ]
+    }
+  ],
+  "connections": [
+    {
+      "id": "core-broker",
+      "from": "core",
+      "to": "broker",
+      "label": "HTTP · AMQP",
+      "variant": "emphasis"
+    },
+    {
+      "id": "panel-request",
+      "from": "panel",
+      "to": "core",
+      "label": "plugin.request"
+    },
+    {
+      "id": "snapshot-event",
+      "from": "core",
+      "to": "panel",
+      "label": "rmq.updated",
+      "fromSide": "bottom",
+      "toSide": "bottom"
+    },
+    {
+      "id": "status-text",
+      "from": "core",
+      "to": "statusbar",
+      "label": "status text",
+      "fromSide": "top",
+      "toSide": "right"
+    },
+    {
+      "id": "agent-call",
+      "from": "agents",
+      "to": "mcp",
+      "label": "tools/call"
+    },
+    {
+      "id": "mcp-core",
+      "from": "mcp",
+      "to": "core",
+      "label": "same guards"
+    },
+    {
+      "id": "core-store",
+      "from": "core",
+      "to": "store",
+      "label": "persist",
+      "variant": "security",
+      "labelDy": -22
+    }
+  ],
+  "cards": [
+    {
+      "dot": "emerald",
+      "title": "Worker",
+      "items": [
+        "Polls the Management API and builds one snapshot",
+        "Answers the panel's rmq.* requests"
+      ]
+    },
+    {
+      "dot": "violet",
+      "title": "Agents",
+      "items": [
+        "MCP server in the same worker",
+        "Publish and redrive stay off until allowed"
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "Safety",
+      "items": [
+        "Read-only mode refuses every change in the worker",
+        "Passwords never leave Orca's secret store"
+      ]
+    }
+  ]
+}
