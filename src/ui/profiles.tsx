@@ -5,7 +5,7 @@
 import { atom, read, set, update, plugin, settings, storage, Stack, Row, Box, Text, Badge, Button, Input, Checkbox, KeyValue, Switch } from 'orca'
 import '../protocol-profiles'
 import { DEFAULT_CONFIG, type Snapshot } from '../model'
-import { ACTIVE_PROFILE_KEY, DEFAULT_PROFILE_ID, DEFAULT_PROFILE_NAME, PROFILES_KEY, estimateSqsRequestsPerDay, isProdLike, maskUrl, parseProfiles, profileKind, sqsProfileHost, type BrokerKind, type Profile } from '../profiles'
+import { ACTIVE_PROFILE_KEY, DEFAULT_PROFILE_ID, DEFAULT_PROFILE_NAME, PROFILES_KEY, effectivePollSeconds, estimateSqsRequestsPerDay, isProdLike, maskUrl, parseProfiles, profileKind, sqsProfileHost, type BrokerKind, type Profile } from '../profiles'
 import type { ProfilesState, SaveProfileInput, TestProfileInput, TestProfileResult } from '../protocol-profiles'
 import type { SqsProfileFields } from '../protocol-sqs'
 import { KitBox, MenuButton, Button as KitButton } from './kit'
@@ -160,7 +160,7 @@ function ProfileRow({ profile, active, onChanged }: { profile: Profile; active: 
 function SqsFields({ d, edit, queueCount }: { d: Draft; edit: (patch: Partial<Draft>) => void; queueCount: number }) {
   const sqs = d.sqs
   const editSqs = (patch: Partial<SqsProfileFields>) => edit({ sqs: { ...sqs, ...patch } })
-  const requests = estimateSqsRequestsPerDay(queueCount, read(pollSeconds))
+  const requests = estimateSqsRequestsPerDay(queueCount, effectivePollSeconds('sqs', read(pollSeconds)))
   return <>
     <Input label="Region" value={sqs.region} placeholder="us-east-1" onChange={region => editSqs({ region })}/>
     <KitBox className="d-peek-segment f1-profile-segment" direction="row" gap="none">

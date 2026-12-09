@@ -2,7 +2,7 @@
 // Saved profiles live in plugin storage under PROFILES_KEY, the chosen one under ACTIVE_PROFILE_KEY,
 // each password in secrets under passwordKey(id). With none saved, the settings and the `password`
 // secret are the implicit "Default" profile, exactly as before profiles existed.
-import { hostOf, type Config, type SnapshotProfile, type StatusBarState } from './model'
+import { DEFAULT_CONFIG, hostOf, type Config, type SnapshotProfile, type StatusBarState } from './model'
 import type { BrokerKind } from './broker/provider'
 import type { SqsProfileFields } from './protocol-sqs'
 
@@ -245,4 +245,11 @@ export function withProfileStatus(state: StatusBarState, r: Resolved, url: strin
     text: `[${r.profile.name}] ${state.text}`,
     tooltip: `Profile ${r.profile.name} · ${r.profile.sqs ? sqsProfileHost(r.profile.sqs) : maskUrl(url)}\n${state.tooltip}`.slice(0, 256)
   }
+}
+
+/** SQS polls every 30 s unless the user changed the shared interval; always clamped to 2–300 s. */
+export const SQS_DEFAULT_POLL_SECONDS = 30
+export function effectivePollSeconds(kind: BrokerKind, pollSeconds: number): number {
+  const seconds = kind === 'sqs' && pollSeconds === DEFAULT_CONFIG.pollSeconds ? SQS_DEFAULT_POLL_SECONDS : pollSeconds
+  return Math.max(2, Math.min(300, seconds))
 }

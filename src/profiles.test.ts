@@ -1,6 +1,6 @@
 import { assert, test } from 'orca/testing'
 import { DEFAULT_CONFIG } from './model'
-import { applyProfile, awsSecretKey, estimateSqsRequestsPerDay, isProdLike, maskUrl, newProfileId, parseProfiles, passwordKey, profileKind, resolveProfile, resolvedId, snapshotProfile, validateProfile, withProfileStatus, workspaceProfileId, type Profile, type WorkspaceProfile } from './profiles'
+import { applyProfile, awsSecretKey, effectivePollSeconds, estimateSqsRequestsPerDay, isProdLike, maskUrl, newProfileId, parseProfiles, passwordKey, profileKind, resolveProfile, resolvedId, snapshotProfile, validateProfile, withProfileStatus, workspaceProfileId, type Profile, type WorkspaceProfile } from './profiles'
 import { historyKey } from './history'
 import { watchlistKey } from './watch'
 
@@ -139,4 +139,11 @@ test('SQS profiles recognize production names and summarize the host without cre
 test('SQS request estimate counts queue attributes and ListQueues pages per poll', () => {
   assert.equal(estimateSqsRequestsPerDay(100, 30), 290880)
   assert.equal(estimateSqsRequestsPerDay(1001, 30), 1003 * 2880)
+})
+
+test('SQS polls every 30 s unless the shared interval was changed', () => {
+  assert.equal(effectivePollSeconds('sqs', DEFAULT_CONFIG.pollSeconds), 30)
+  assert.equal(effectivePollSeconds('sqs', 60), 60)
+  assert.equal(effectivePollSeconds('rabbitmq', DEFAULT_CONFIG.pollSeconds), DEFAULT_CONFIG.pollSeconds)
+  assert.equal(effectivePollSeconds('sqs', 900), 300)
 })

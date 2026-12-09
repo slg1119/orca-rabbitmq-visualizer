@@ -17,7 +17,7 @@ import { decide, initialNotifyState } from './notify'
 import { startMcpServer } from './mcp/server'
 import { defaultTapEngine } from './tap'
 import { createProfiles } from './handlers/profiles'
-import { applyProfile, profileKind, resolvedId, snapshotProfile, withProfileStatus, PROFILE_STORAGE_KEYS, DEFAULT_PROFILE_ID, type Resolved } from './profiles'
+import { applyProfile, effectivePollSeconds, profileKind, resolvedId, snapshotProfile, withProfileStatus, PROFILE_STORAGE_KEYS, DEFAULT_PROFILE_ID, type Resolved } from './profiles'
 
 let stop = () => {}
 
@@ -100,8 +100,7 @@ export default function activate(orca: OrcaWorkerApi, makeProvider = createProvi
     const active = await profiles.active()
     const profile = active.resolved.profile
     const isSqs = profileKind(profile) === 'sqs'
-    if (isSqs && base.pollSeconds === DEFAULT_CONFIG.pollSeconds) base.pollSeconds = 30
-    base.pollSeconds = Math.max(2, Math.min(300, base.pollSeconds))
+    base.pollSeconds = effectivePollSeconds(isSqs ? 'sqs' : 'rabbitmq', base.pollSeconds)
     const config = applyProfile(base, active.resolved)
     const password = isSqs ? '' : await profiles.password(active.resolved) ?? (config.username === 'guest' ? 'guest' : '')
     const readOnly = profile ? profile.readOnly : settings.readOnly === true
