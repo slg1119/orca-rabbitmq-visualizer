@@ -4,11 +4,11 @@
 
 **English** | [한국어](README.ko.md)
 
-<img src="assets/cover.png" alt="RabbitMQ Visualizer: the status bar item and stacked panels of a demo broker" width="100%">
+<img src="assets/cover.png" alt="Queue Visualizer: the status bar item and stacked panels of a demo broker" width="100%">
 
-<h1><img src="assets/icon.png" alt="" width="40" align="center">&nbsp;RabbitMQ Visualizer</h1>
+<h1><img src="assets/icon.png" alt="" width="40" align="center">&nbsp;Queue Visualizer: RabbitMQ &amp; SQS</h1>
 
-<p><b>Your RabbitMQ broker, right inside Orca.</b><br>
+<p><b>RabbitMQ and Amazon SQS, right inside Orca.</b><br>
 A live status bar, a management console in the sidebar, DLQ redrive and an MCP server for your agents.</p>
 
 <p>
@@ -23,6 +23,7 @@ A live status bar, a management console in the sidebar, DLQ redrive and an MCP s
 <p>
 <a href="#-quick-start">Quick start</a> ·
 <a href="#-features">Features</a> ·
+<a href="#amazon-sqs">Amazon SQS</a> ·
 <a href="#-screenshots">Screenshots</a> ·
 <a href="#%EF%B8%8F-configuration">Configuration</a> ·
 <a href="#-mcp-for-agents">MCP</a> ·
@@ -36,7 +37,7 @@ A live status bar, a management console in the sidebar, DLQ redrive and an MCP s
 ## Why
 
 Queues back up while you are deep in code, and the RabbitMQ Management UI sits in a browser tab you forgot about.
-RabbitMQ Visualizer puts the broker where you already are: a status bar item that turns yellow when a dead-letter queue fills,
+Queue Visualizer puts the broker where you already are: a status bar item that turns yellow when a dead-letter queue fills,
 and a sidebar console to inspect queues, publish test messages, read dead letters and send them back, all without leaving Orca.
 Your coding agents get the same view through a local MCP server, with writes off until you allow them.
 
@@ -104,6 +105,9 @@ Your coding agents get the same view through a local MCP server, with writes off
 <td><img src="assets/screenshots/05-dlq-watchlist.png" alt="Watched queues, alerts and DLQ reasons from x-death"><p align="center"><sub><b>DLQ redrive, watchlist and alerts</b></sub></p></td>
 <td><img src="assets/screenshots/06-mcp-agents.png" alt="MCP tools and an agent conversation"><p align="center"><sub><b>MCP tools for agents</b></sub></p></td>
 </tr>
+<tr>
+<td colspan="2"><img src="assets/screenshots/07-sqs.png" alt="SQS overview with FIFO and delayed messages alongside a DLQ move task"><p align="center"><sub><b>Amazon SQS overview and DLQ redrive</b></sub></p></td>
+</tr>
 </table>
 
 <sub>All screenshots use fictional fixture data.</sub>
@@ -122,7 +126,7 @@ Your coding agents get the same view through a local MCP server, with writes off
 3. **Open the panel**: click the RabbitMQ item in the status bar, or run **RabbitMQ: Toggle panel** from the command palette (**RabbitMQ: Refresh now** polls at once).
    Out of the box it connects to `http://localhost:15672` as `guest`.
 4. **Set the password** in the panel's **Connection** section. It is kept in Orca's encrypted secret store; **Clear** restores the default password behavior.
-5. Point it at another broker in **Settings → Plugins → RabbitMQ Visualizer**, or add [broker profiles](#-broker-profiles-and-env-detection).
+5. Point it at another broker in **Settings → Plugins → Queue Visualizer**, or add [broker profiles](#-broker-profiles-and-env-detection).
 
 > A desktop plugin for Orca **1.4.276** or newer. No npm install and no build step.
 
@@ -217,9 +221,23 @@ Save several brokers (local, staging, production …) as profiles and switch wit
   - A match becomes an unsaved profile `Workspace: <workspace name>`, active automatically while that workspace is focused, with its password in worker memory only. The header shows a **Detected from .env** badge and a **Save as profile** button (which stores the password in secrets too).
   - Turning on **Pin profile** (storage `pinnedProfile`), or choosing a saved profile or Default in the select, makes your choice win over detection. Choosing the detected profile in the select unpins.
 
+## Amazon SQS
+
+In the panel, open **Profiles → Add profile → Amazon SQS**. Enter a region such as `us-east-1`. Choose **Access keys** (with an optional session token) or **AWS profile** and enter a profile name from `~/.aws`. The plugin keeps secret keys and session tokens in Orca’s encrypted secret store.
+
+AWS profiles support AssumeRole, MFA prompts, cached IAM Identity Center (SSO) sessions and `credential_process`. If your SSO session has expired, run `aws sso login --profile <name>` to refresh it. Set an optional endpoint for LocalStack or ElasticMQ and a queue name prefix to limit discovery. Test the connection, save the profile and select it.
+
+- **Queues and alerts** — View the overview, queue details and DLQs. Watch queues, set thresholds and track depth over time. Publish, get, purge, create and delete queues, or redrive a DLQ. Read-only mode and confirmations apply. RabbitMQ alone has Topology, Flow, Cluster, Connections, Channels, Admin, exchanges, bindings, live tap, stream browsing, definitions diff and `x-death` details. SQS shows consumer counts as **—**.
+- **Polling** — The SQS default is 30 seconds. Each poll lists queues and reads attributes once per queue. The profile form estimates requests per day from the interval and queue count. Four queues take about 14,400 requests per day at the default interval.
+- **CloudWatch rates** — Off by default. Turn them on to fetch sent and deleted message rates and the age of the oldest message every five minutes. The plugin estimates about $0.17 per queue per month. With the option off, depth trends still work and rates show **—**.
+- **Peek** — SQS increments the receive count even when a message becomes visible again immediately. If a queue has a redrive policy, the panel shows its receive limit and asks for a two-step confirmation before peeking. The same guard applies to search fetch. MCP peek refuses those queues.
+- **FIFO publish** — For a queue such as `payments.fifo`, enter a message group ID and a deduplication ID if content-based deduplication is off. Standard queues also support a per-message delay. Headers become SQS message attributes.
+- **Purge** — SQS allows one purge per queue every 60 seconds. The panel shows the remaining wait.
+- **DLQ redrive** — A move task sends all messages from a DLQ such as `orders-dlq` back to their source queues or to a destination you choose. You can set a rate limit and track or cancel the task in the panel.
+
 ## ⚙️ Configuration
 
-Open **Settings → Plugins → RabbitMQ Visualizer**. Zero disables a threshold. The default is the local development broker; use HTTPS for remote connections. The password is set in the panel's Connection section (or per profile), never in settings.
+Open **Settings → Plugins → Queue Visualizer**. Zero disables a threshold. The default is the local development broker; use HTTPS for remote connections. The password is set in the panel's Connection section (or per profile), never in settings.
 
 | Key | Setting | Default | Description |
 | --- | --- | --- | --- |
@@ -243,9 +261,20 @@ Open **Settings → Plugins → RabbitMQ Visualizer**. Zero disables a threshold
 
 ## 🤖 MCP for agents
 
-While the plugin is enabled, its worker serves an MCP server (Streamable HTTP, JSON responses only) at **`http://127.0.0.1:15690/mcp`** and registers it with Orca as `rabbitmq` through the manifest's `contributes.mcpServers`. Agents Orca starts can then query and operate your local RabbitMQ with its tools.
+While the plugin is enabled, its worker serves an MCP server (Streamable HTTP, JSON responses only) at **`http://127.0.0.1:15690/mcp`** and registers it with Orca as `rabbitmq` through the manifest's `contributes.mcpServers`. Agents Orca starts can use the tools with the active RabbitMQ or SQS profile.
 
 **Enable it**: Settings → MCP servers → **From plugins** → `rabbitmq`, then choose the agents and workspaces (new workspaces have it on by default). `orca mcp list` shows whether it is registered.
+
+| Tool | Access | What it does |
+| --- | --- | --- |
+| `queue_overview` | Read | Broker status, totals, DLQs and watched queues. |
+| `queue_list` | Read | Queues by depth. Includes FIFO and delayed counts on SQS. |
+| `queue_get` | Read | Details for one queue. |
+| `queue_peek` | Read | Peek and requeue. On SQS, refuses queues with a redrive policy. |
+| `queue_publish` | Write · opt-in | Publish to a queue. Supports SQS FIFO fields and delay. |
+| `queue_redrive` | Write · opt-in | Redrive a DLQ. On SQS, starts a move task and returns its handle. |
+
+Existing `rabbitmq_*` names still work. The tools below keep their RabbitMQ inputs. RabbitMQ-only operations remain available on RabbitMQ profiles.
 
 | Tool | Access | What it does |
 | --- | --- | --- |
@@ -264,7 +293,7 @@ Omitting `vhost` uses the vhost setting, or `/` when that is empty (`list_queues
 
 ```sh
 curl -s http://127.0.0.1:15690/mcp -H 'content-type: application/json' \
-  -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"rabbitmq_list_queues","arguments":{"nonEmptyOnly":true,"limit":5}}}'
+  -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"queue_list","arguments":{"nonEmptyOnly":true,"limit":5}}}'
 ```
 
 ## 🛡️ Safety and permissions

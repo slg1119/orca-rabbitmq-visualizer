@@ -1,5 +1,5 @@
-// Capture Orca store media from the JetBrains sibling's fictional fixture server.
-// Run with Node 22+ and JDK 21. Playwright and Chromium come from the sibling checkout.
+// Capture Orca store media from the JetBrains sibling's fixture server and the Orca SQS fixture.
+// Run with Node 22+ and JDK 21. Playwright, Chromium and esbuild come from the sibling checkout.
 import { spawn } from 'node:child_process'
 import { access, mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises'
 import { createServer } from 'node:net'
@@ -132,7 +132,7 @@ function orderMessages(snapshot, count) {
   return { remaining: queue.ready - messages.length, messages }
 }
 
-async function captureTheme(browser, base, snapshot, theme, layout) {
+async function captureTheme(browser, base, snapshot, theme, layout, sqsFixture) {
   const context = await browser.newContext({
     viewport: { width: 640, height: 800 }, deviceScaleFactor: 2, colorScheme: theme,
     locale: 'en-US', timezoneId: 'UTC', reducedMotion: 'reduce'
@@ -140,19 +140,40 @@ async function captureTheme(browser, base, snapshot, theme, layout) {
   try {
     let historySent = false
     let initialSnapshot
+    let moveTaskStarted = false
+    const moveTask = {
+      sourceQueue: 'orders-dlq', taskHandle: 'demo-move-task', status: 'RUNNING', moved: 7, toMove: 12
+    }
     const snapshotReady = new Promise(resolveSnapshot => { initialSnapshot = resolveSnapshot })
     await context.route(new URL('rpc', base).href, async route => {
       const { method, params } = route.request().postDataJSON()
-      if (method === 'plugin.request' && params.name === 'rmq.peek' &&
-          params.input.vhost === '/' && params.input.queue === orders && params.input.requeue) {
-        return route.fulfill({ json: { ok: true, value: orderMessages(snapshot, params.input.count) } })
-      }
       if (method === 'env.get') {
         return route.fulfill({ json: { ok: true, value: { locale: 'en-US', colorScheme: theme } } })
       }
       if (method === 'storage.get' && params.key === 'panel.state') {
         // Start each theme at Overview even if the previous capture changed tabs.
         return route.fulfill({ json: { ok: true, value: null } })
+      }
+      if (sqsFixture && method === 'plugin.request') {
+        const { name, input } = params
+        const handlers = {
+          'rmq.snapshot': () => snapshot,
+          'rmq.refresh': () => snapshot,
+          'rmq.queue': () => sqsFixture.sqsQueueDetail(input.name),
+          'rmq.moveTasks': () => ({ tasks: moveTaskStarted && input.queue === moveTask.sourceQueue ? [moveTask] : [] }),
+          'rmq.redrive': () => {
+            moveTaskStarted = true
+            return { method: 'move-task', taskHandle: moveTask.taskHandle, moved: 0, failed: 0, returned: 0 }
+          }
+        }
+        if (!Object.hasOwn(handlers, name)) {
+          return route.fulfill({ json: { ok: false, error: { message: `No SQS media fixture for ${name}` } } })
+        }
+        return route.fulfill({ json: { ok: true, value: handlers[name]() } })
+      }
+      if (method === 'plugin.request' && params.name === 'rmq.peek' &&
+          params.input.vhost === '/' && params.input.queue === orders && params.input.requeue) {
+        return route.fulfill({ json: { ok: true, value: orderMessages(snapshot, params.input.count) } })
       }
       if (method === 'plugin.request' && ['rmq.snapshot', 'rmq.refresh'].includes(params.name)) {
         const response = await route.fetch()
@@ -168,6 +189,7 @@ async function captureTheme(browser, base, snapshot, theme, layout) {
       return route.continue()
     })
     await context.route(new URL('events', base).href, async route => {
+      if (sqsFixture) return route.fulfill({ contentType: 'text/event-stream', body: 'retry: 3600000\n\n' })
       await Promise.race([snapshotReady, delay(8000)])
       await delay(800)
       historySent = true
@@ -210,6 +232,27 @@ async function captureTheme(browser, base, snapshot, theme, layout) {
     }
 
     await page.goto(base)
+    if (sqsFixture) {
+      const depth = panel('.d-overview-queues')
+      await depth.getByText('FIFO', { exact: true }).waitFor()
+      await depth.getByText('delayed 3', { exact: true }).waitFor()
+      await depth.getByText('— consumers', { exact: false }).first().waitFor()
+      await shot('sqs-overview', {
+        'Overview': panel('.d-overview-hero'),
+        'Queues by depth': depth
+      })
+      await tab('Queues')
+      await openQueue(moveTask.sourceQueue)
+      await page.getByLabel('Max messages per second').fill('10')
+      await button('Start redrive').click()
+      await button('Confirm redrive').click()
+      await text('RUNNING · 7 / 12').waitFor()
+      await shot('sqs-redrive', {
+        'Queue': panel('.d-detail-crumb'),
+        'Redrive': panel('.d-redrive-design')
+      })
+      return
+    }
     await text('Throughput').waitFor()
     await page.waitForFunction(() => document.querySelector('.d-overview-throughput svg path[d]'))
     await shot('overview', {
@@ -298,6 +341,18 @@ async function captureTheme(browser, base, snapshot, theme, layout) {
   }
 }
 
+async function loadSqsFixture(runDir) {
+  const { build } = await import(pathToFileURL(join(jbRepo, 'ui/node_modules/esbuild/lib/main.js')))
+  const { outputFiles: [bundle] } = await build({
+    entryPoints: [fileURLToPath(new URL('../src/fixtures.ts', import.meta.url))],
+    tsconfigRaw: {}, // Bundling fixture data does not need generated Orca typings.
+    bundle: true, format: 'esm', write: false
+  })
+  const path = join(runDir, 'sqs-fixture.mjs')
+  await writeFile(path, bundle.contents)
+  return import(pathToFileURL(path))
+}
+
 async function main() {
   const playwrightPath = join(jbRepo, 'ui/node_modules/playwright/index.mjs')
   try {
@@ -324,6 +379,8 @@ async function main() {
     browser = await chromium.launch()
     const layout = {}
     for (const theme of ['dark', 'light']) await captureTheme(browser, base, snapshot, theme, layout)
+    const sqsFixture = await loadSqsFixture(runDir)
+    await captureTheme(browser, base, sqsFixture.sqsSnapshot, 'dark', layout, sqsFixture)
     await writeFile(join(shots, 'layout.js'), `window.LAYOUT = ${JSON.stringify(layout, null, 2)};\n`)
   } finally {
     try {

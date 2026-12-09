@@ -1,4 +1,4 @@
-/* Store media for RabbitMQ Visualizer: 1600x1000 canvases rendered by scripts/render-media.sh. System fonts only. */
+/* Store media for Queue Visualizer: 1600x1000 canvases rendered by scripts/render-media.sh. System fonts only. */
 * { box-sizing: border-box; margin: 0; padding: 0; }
 html, body { width: 1600px; height: 1000px; overflow: hidden; background: #05060d; }
 body {
