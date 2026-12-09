@@ -1,5 +1,6 @@
 import type { RawData, PeekedMessage, PublishInput } from '../client'
 import type { Config } from '../model'
+import type { SqsPublishOptions } from '../protocol-sqs'
 
 export type BrokerKind = 'rabbitmq' | 'sqs'
 
@@ -15,7 +16,14 @@ export const RABBIT_CAPABILITIES: Capabilities = {
   xDeath: true, moveTasks: false, fifo: false, cloudwatchRates: false
 }
 
+export const SQS_CAPABILITIES: Capabilities = {
+  topology: false, flow: false, cluster: false, connections: false, admin: false,
+  tap: false, stream: false, exchanges: false, definitions: false, consumers: false,
+  xDeath: false, moveTasks: true, fifo: true, cloudwatchRates: false
+}
+
 export type QueueOptions = { durable: boolean; auto_delete: boolean; arguments: Record<string, unknown> }
+export type BrokerPublishInput = PublishInput & { sqs?: SqsPublishOptions }
 
 export interface BrokerProvider {
   readonly kind: BrokerKind
@@ -23,8 +31,8 @@ export interface BrokerProvider {
   fetchRaw(): Promise<RawData>
   /** Same answer shape rmq.queue returns today: queueDetail(row, bindings) plus sourceTypes. */
   queueDetail(vhost: string, name: string): Promise<unknown>
-  publish(input: PublishInput): Promise<{ routed: boolean }>
-  getMessages(vhost: string, queue: string, count: number, requeue: boolean): Promise<PeekedMessage[]>
+  publish(input: BrokerPublishInput): Promise<{ routed: boolean }>
+  getMessages(vhost: string, queue: string, count: number, requeue: boolean, opts?: { force?: boolean }): Promise<PeekedMessage[]>
   purgeQueue(vhost: string, queue: string): Promise<void>
   deleteQueue(vhost: string, queue: string, opts: { ifEmpty: boolean; ifUnused: boolean }): Promise<void>
   declareQueue(vhost: string, name: string, opts: QueueOptions): Promise<void>
