@@ -1,6 +1,8 @@
 // Pure data model shared by the worker (src/worker.ts) and the panel (src/panel.tsx).
-// No imports: both Node and the panel runtime load this file as-is. Watchlist logic lives in
+// No runtime imports: both Node and the panel runtime load this file as-is. Watchlist logic lives in
 // src/watch.ts, trend history in src/history.ts and notification rules in src/notify.ts.
+
+import type { BrokerKind, Capabilities } from './broker/provider'
 
 export type Level = 'ok' | 'warning' | 'danger'
 export type ThresholdMetric = 'messages' | 'ready' | 'unacked'
@@ -130,6 +132,8 @@ export type Snapshot = {
   trends: Trends | null
   /** The broker profile this snapshot was taken with (src/profiles.ts); never holds a password. */
   profile?: SnapshotProfile
+  broker?: BrokerKind
+  capabilities?: Capabilities
 }
 
 /** Profile summary the worker adds to each snapshot: the one in use, and any detected from .env. */
