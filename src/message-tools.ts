@@ -17,7 +17,10 @@ export type RedriveResult = {
   failed: number
   /** Of `failed`, how many went back to the source queue. */
   returned: number
-  method: 'shovel' | 'republish'
+  /** 'move-task' (SQS): an AWS message move task was started; `moved` is 0 and progress comes from rmq.moveTasks. */
+  method: 'shovel' | 'republish' | 'move-task'
+  /** SQS move task handle, for rmq.moveTask.cancel. */
+  taskHandle?: string
   /** Why the move stopped early, if it did. */
   error?: string
 }
