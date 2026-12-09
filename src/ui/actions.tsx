@@ -6,7 +6,7 @@ import {
   MAX_PAYLOAD_BYTES, MAX_PEEK, type PayloadEncoding, type PeekResult, type PublishRequest
 } from '../actions'
 import { queueKey, exchangeKey, MAX_SEARCH_FETCH, type PublishFields } from '../message-tools'
-import { disarm, run, StatusLine, Problems, TwoStep, isBusy, setStatus } from './common'
+import { arm, disarm, isArmed, run, StatusLine, Problems, TwoStep, isBusy, setStatus } from './common'
 import { Templates, RecentPublishes, rememberPublish } from './templates'
 import { MessageResults } from './message-search'
 import { resetMessageCompare } from './message-open'
@@ -32,7 +32,11 @@ const shapes = atom<ShapeStore>({})
 export const queueShapeDrift = (vhost: string, queue: string) => driftOf(read(shapes), queueTarget(vhost, queue))
 export const clearQueueShapes = () => set(shapes, {})
 const peekModes=atom<Record<string,boolean>>({})
+let peekGeneration = 0
+const peekWarning = atom('')
+export const resetPeekGuard = () => { peekGeneration++; set(peekWarning, '') }
 const peekResults = atom<Record<string, PeekResult>>('peekResults', {})
+export const fetchedMessages = (vhost: string, queue: string) => read(peekResults)[queueTarget(vhost, queue)]?.messages ?? []
 const deleteOptions = atom<Record<string, { ifEmpty: boolean; ifUnused: boolean }>>('deleteOptions', {})
 const searchExpanded=atom<Record<string,boolean>>({})
 const selectedAction = atom<Record<string, string>>({})
@@ -140,23 +144,39 @@ function setBlocked(id: string, blockers: string[]) {
 // ---------------------------------------------------------------------------
 // Get messages
 
-function messageControls(vhost:string,queue:string) {
+function messageControls(vhost:string,queue:string,sqs: boolean) {
   const target = queueTarget(vhost, queue)
   const f = { ...blankPeek, ...read(peekForms)[target] }
-  const edit = (patch: Partial<PeekForm>) => update(peekForms, all => ({ ...all, [target]: { ...blankPeek, ...all[target], ...patch } }))
+  const edit = (patch: Partial<PeekForm>) => {
+    if (sqs) { disarm(); resetPeekGuard() }
+    update(peekForms, all => ({ ...all, [target]: { ...blankPeek, ...all[target], ...patch } }))
+  }
   const id = 'peek:' + target
   const remove = f.mode === 'remove'
   const search = f.search && !remove
-  const max = search ? MAX_SEARCH_FETCH : MAX_PEEK
+  const max = search && !sqs ? MAX_SEARCH_FETCH : MAX_PEEK
   const count = wholeNumberIn(f.count, 1, max)
   const result = read(peekResults)[target]
   const busy = isBusy(id)
-  const get = () => {
-    if (count === null) return
-    const request = search
-      ? plugin.request('rmq.searchFetch', { vhost, queue, count }, { timeoutMs: 120_000 })
-      : plugin.request('rmq.peek', { vhost, queue, count, requeue: !remove })
-    return run(id, () => request, r => {
+  const confirm = sqs && !remove && isArmed(id)
+  const get = (force = false) => {
+    if (count === null || read(readOnly) || (confirm && !force)) return
+    const generation = peekGeneration
+    return run(id, async () => {
+      if (sqs && !remove && !force) {
+        const guard = await plugin.request('rmq.peekGuard', { vhost, queue })
+        if (generation !== peekGeneration || read(readOnly)) return
+        if (guard.blocked) {
+          set(peekWarning, `Peeking counts as a receive: after ${guard.maxReceiveCount ?? 'the configured number of'} receives SQS moves messages to ${guard.deadLetterQueue ?? 'the dead-letter queue'}.`)
+          arm(id, null)
+          return
+        }
+      }
+      return search && !sqs
+        ? plugin.request('rmq.searchFetch', { vhost, queue, count }, { timeoutMs: 120_000 })
+        : plugin.request('rmq.peek', { vhost, queue, count, requeue: !remove, ...(force ? { force: true } : {}) })
+    }, r => {
+      if (!r || (sqs && generation !== peekGeneration)) return {}
       resetMessageCompare(target)
       update(peekResults, all => ({ ...all, [target]: r }))
       update(peekModes,all=>({...all,[target]:remove}))
@@ -171,10 +191,10 @@ function messageControls(vhost:string,queue:string) {
       return r.messages.length ? {} : { tone: 'warning', text: 'Queue is empty.' }
     })
   }
-  return {target,f,edit,id,remove,search,max,count,result,busy,get}
+  return {target,f,edit,id,remove,search,max,count,result,busy,confirm,get}
 }
-export function GetMessages({vhost,queue,ready}: {vhost:string;queue:string;ready?:number}) {
-  const {target,f,edit,id,remove,search,max,count,result,busy,get}=messageControls(vhost,queue)
+export function GetMessages({vhost,queue,ready,sqs=false}: {vhost:string;queue:string;ready?:number;sqs?:boolean}) {
+  const {target,f,edit,id,remove,search,max,count,result,busy,confirm,get}=messageControls(vhost,queue,sqs)
   const advanced = !!read(searchExpanded)[target]
   return <KitBox className="d-message-section" gap="sm">
     {ready===undefined && <SectionHeader title="Get messages" aside={result ? `${result.messages.length} of ${ready ?? result.remaining} · ${read(peekModes)[target]?'acked':'requeued'}` : undefined}/>}
@@ -186,14 +206,18 @@ export function GetMessages({vhost,queue,ready}: {vhost:string;queue:string;read
     {ready!==undefined && result && <Text muted size="xs">{result.messages.length} of {ready} · {read(peekModes)[target]?'acked':'requeued'}</Text>}
     {remove && <Text tone="danger" size="xs">Destructive: messages you get are removed from the queue.</Text>}
     <KitBox className="f1-message-search" gap="sm">
-      {advanced && <Checkbox label={`Fetch for search (up to ${MAX_SEARCH_FETCH})`} description="Requeue mode only" checked={search} disabled={remove} onChange={v=>edit({search:v})}/>}
-      {search && <Text muted size="xs">Requeue sets the redelivered flag on every fetched message and may reorder the queue.</Text>}
+      {advanced && <Checkbox label={`Fetch for search (up to ${sqs ? MAX_PEEK : MAX_SEARCH_FETCH})`} description="Requeue mode only" checked={search} disabled={remove} onChange={v=>edit({search:v})}/>}
+      {search && <Text muted size="xs">{sqs ? 'Peeking increases the receive count on each returned message.' : 'Requeue sets the redelivered flag on every fetched message and may reorder the queue.'}</Text>}
       {count===null && <Text tone="danger" size="xs">Messages must be a whole number 1–{max}.</Text>}
-      <KitBox className="d-fetch-button" direction="row" gap="xs">{(advanced||ready===undefined)&&<Button size="sm" variant="ghost" tone={remove?'danger':undefined} disabled={busy||count===null} onPress={get}>Get message(s)</Button>}{(advanced||ready===undefined)&&<Button size="sm" variant="ghost" onPress={()=>update(searchExpanded,all=>({...all,[target]:!advanced}))}>{advanced?'Hide search':'Search / export'}</Button>}</KitBox>
+      <KitBox className="d-fetch-button" direction="row" gap="xs">{(advanced||ready===undefined)&&<Button size="sm" variant="ghost" tone={remove?'danger':undefined} disabled={busy||count===null||confirm} onPress={()=>get()}>Get message(s)</Button>}{(advanced||ready===undefined)&&<Button size="sm" variant="ghost" onPress={()=>update(searchExpanded,all=>({...all,[target]:!advanced}))}>{advanced?'Hide search':'Search / export'}</Button>}</KitBox>
+      {confirm && <Stack gap="xs"><Text tone="warning">{read(peekWarning)}</Text><Row gap="sm">
+        <Button variant="ghost" onPress={disarm}>Cancel</Button>
+        <Button tone="danger" disabled={busy} onPress={()=>{disarm(); void get(true)}}>Confirm peek</Button>
+      </Row></Stack>}
       <StatusLine id={id}/><StatusLine id={'copy:'+target}/>
       {advanced&&result&&<Text muted size="xs">Queue messages remaining: {result.remaining}</Text>}
     </KitBox>
-    {result?.messages.length ? <MessageResults target={target} vhost={vhost} queue={queue} result={result} advanced={advanced}/> : null}
+    {result?.messages.length ? <MessageResults target={target} vhost={vhost} queue={queue} result={result} advanced={advanced} sqs={sqs}/> : null}
   </KitBox>
 }
 
@@ -225,15 +249,15 @@ export function DangerZone({ vhost, queue, messages, onPurged, onDeleted, mode }
 }
 
 /** Everything below a queue's details. */
-export function QueueActions({ vhost, queue, messages, onChanged, onDeleted, hideRedrive, stream, dlq, modeOverride, extraItems=[], extraContent }: { stream?: boolean; hideRedrive?: boolean; dlq?:boolean; modeOverride?:string; vhost: string; queue: string; messages: number; onChanged: () => void; onDeleted: () => void; extraItems?:{label:string;onPress:()=>unknown}[]; extraContent?:import('orca').OrcaNode }) {
+export function QueueActions({ vhost, queue, messages, onChanged, onDeleted, hideRedrive, stream, dlq, sqs=false, modeOverride, extraItems=[], extraContent }: { sqs?:boolean; stream?: boolean; hideRedrive?: boolean; dlq?:boolean; modeOverride?:string; vhost: string; queue: string; messages: number; onChanged: () => void; onDeleted: () => void; extraItems?:{label:string;onPress:()=>unknown}[]; extraContent?:import('orca').OrcaNode }) {
   const key = queueTarget(vhost, queue)
   const selected = modeOverride ?? read(selectedAction)[key]
-  const controls = messageControls(vhost,queue)
+  const controls = messageControls(vhost,queue,sqs)
   const choose = (mode: string) => { disarm(); if(mode==='redrive'&&selected!==mode)void loadRedriveTargets(vhost,queue); update(selectedAction, all=>({...all,[key]:selected===mode?'':mode})) }
   return <KitBox gap="sm">
     {!modeOverride&&<KitBox className="d-detail-actions" direction="row" align="center" gap="xs" wrap>
       {!dlq && <KitButton onPress={()=>choose('publish')}>Publish</KitButton>}
-      {!dlq && !stream && <KitButton variant={controls.remove?'danger':'primary'} disabled={controls.busy||controls.count===null} onPress={()=>controls.get()}>Get messages</KitButton>}
+      {!dlq && !stream && <KitButton variant={controls.remove?'danger':'primary'} disabled={controls.busy||controls.count===null||controls.confirm} onPress={()=>controls.get()}>Get messages</KitButton>}
       <KitBox grow/>
       {!dlq && <KitButton variant="danger" onPress={()=>choose('purge')}>Purge…</KitButton>}
       <MenuButton icon="more" id={'queue-actions:'+key} accessibleLabel="Queue actions" items={[
@@ -244,7 +268,7 @@ export function QueueActions({ vhost, queue, messages, onChanged, onDeleted, hid
       ]}/>
     </KitBox>}
     {selected === 'publish' && <PublishForm vhost={vhost} exchange="" queue={queue} onDone={onChanged}/>}
-    {dlq && !stream && selected==='peek' && <GetMessages vhost={vhost} queue={queue}/>}
+    {dlq && !stream && selected==='peek' && <GetMessages vhost={vhost} queue={queue} sqs={sqs}/>}
     {(selected === 'purge' || selected === 'delete') && <DangerZone vhost={vhost} queue={queue} messages={messages} onPurged={onChanged} onDeleted={onDeleted} mode={selected}/>}
     {selected==='redrive' && !hideRedrive && <Redrive vhost={vhost} queue={queue} onDone={onChanged} defaultOpen/>}
     {extraContent}

@@ -19,9 +19,9 @@ export function loadDeathSummary(vhost: string, queue: string) {
   })
 }
 
-export function DeathBadges({consumers, actions}: {consumers:number; actions?:import('orca').OrcaNode}) {
+export function DeathBadges({consumers, actions, unknownConsumers}: {consumers:number; unknownConsumers?: boolean; actions?:import('orca').OrcaNode}) {
   return <KitBox className="f1-queue-badges f1-detail-badges" direction="row" align="center" gap="xs" wrap>
-    <Badge tone="danger">DLQ</Badge><Badge>{consumers ? consumers + ' consumers' : 'no consumers'}</Badge>{actions}
+    <Badge tone="danger">DLQ</Badge><Badge>{unknownConsumers ? '— consumers' : consumers ? consumers + ' consumers' : 'no consumers'}</Badge>{actions}
   </KitBox>
 }
 export function DeathHeader({vhost, queue, messages, readOnly}: {vhost:string; queue:string; messages:number; readOnly?:boolean}) {

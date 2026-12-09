@@ -572,3 +572,30 @@ test('SQS falls back from a hidden tab and shows queue metadata', async () => {
     assert.deepEqual(view.refusals, [])
   } finally { await view.unmount() }
 })
+
+import type { PeekRequest } from './actions'
+
+test('SQS shows queue settings and requires confirmation before a guarded peek', async () => {
+  const events: (string | PeekRequest)[] = []
+  const view = await mount(panel, { host: sqsHost({
+    'rmq.peekGuard': ({ queue }) => { events.push(queue); return { blocked: true, maxReceiveCount: 5, deadLetterQueue: 'orders-dlq' } },
+    'rmq.peek': input => {
+      events.push(input)
+      return { remaining: 17, messages: [{ payload: '{}', encoding: 'string', bytes: 2, remaining: 17, redelivered: true, routingKey: 'orders', exchange: '', properties: { sqs: { messageId: 'demo', receiveCount: 2, sentAt: 1760000000000 } } }] }
+    }
+  }) })
+  try {
+    await openSqs(view, 'orders')
+    assert.ok(view.find({ text: 'Visibility timeout' }))
+    assert.ok(view.find({ text: 'orders-dlq' }))
+    assert.equal(view.find({ text: 'Bindings' }), null)
+    await view.press({ text: 'Get messages' })
+    assert.deepEqual(events, ['orders'])
+    assert.ok(view.find({ text: 'Peeking counts as a receive: after 5 receives SQS moves messages to orders-dlq.' }))
+    await view.press({ text: 'Confirm peek' })
+    assert.deepEqual(events, ['orders', { vhost: 'us-east-1', queue: 'orders', count: 1, requeue: true, force: true }])
+    assert.ok(view.find({ text: 'receive count' }))
+    assert.ok(view.find({ text: 'sent' }))
+    assert.equal(view.find({ text: 'redelivered' }), null)
+  } finally { await view.unmount() }
+})

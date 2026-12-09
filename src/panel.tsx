@@ -3,10 +3,11 @@ import { ideCapabilities } from './ui/ide'
 import { atom, read, set, plugin, settings, secrets, Stack, Row, Text, Button, Input, Table, Callout, Collapsible, Skeleton, KeyValue, Tab, type PanelContext, type TableSort } from 'orca'
 import { DEFAULT_CONFIG, emptySnapshot, errorSnapshot, type Snapshot } from './model'
 
+import type { SqsQueueInfo } from './protocol-sqs'
 import type { ListResult, ListKind, QueueDetail, ExchangeDetail } from './console-model'
 import { AddExchange } from './ui/topology-actions'
 import { QueueDetails, QueueBadges, ExchangeDetails, ExchangeBadges } from './ui/details'
-import { readOnly, clearQueueShapes, disarm, disposeActions, applyCheckSeed, QueueActions, GetMessages, PublishForm, AddQueue, CloseConnection } from './ui/actions'
+import { readOnly, clearQueueShapes, disarm, disposeActions, applyCheckSeed, QueueActions, GetMessages, fetchedMessages, resetPeekGuard, PublishForm, AddQueue, CloseConnection } from './ui/actions'
 import { Overview } from './ui/overview'
 import { appendQueueHistory, emptyQueueHistory, queueThreshold } from './ui/overview-model'
 import { setupWatchlist, setWatchlistProfile } from './ui/watchlist'
@@ -21,6 +22,7 @@ import type { Target } from './topology-model'
 import { ShellHeader, ShellTabs, ShellFooter, VIEWS, viewAvailable } from './ui/shell'
 import { KitBox, MenuButton, Button as KitButton } from './ui/kit'
 import { DeathHeader, DeathBadges, DeathReasons, loadDeathSummary, loadRedriveTargets, MoveMessages, Redrive } from './ui/redrive'
+import { SqsDeathReasons } from './ui/message-search'
 import { QueuesList } from './ui/queues'
 import { ResourceList, resetResourceFilters, resetExchangeHistory } from './ui/resource-list'
 
@@ -91,7 +93,7 @@ async function refresh(initial = false) {
     if (q) {
       const wasOpen = read(queueData)
       set(queueData,result as QueueDetail)
-      if (!wasOpen && isDeadLetter(q.vhost,q.name) && !read(readOnly)) await Promise.all([loadDeathSummary(q.vhost,q.name),loadRedriveTargets(q.vhost,q.name)])
+      if (!wasOpen && read(snapshot).broker !== 'sqs' && isDeadLetter(q.vhost,q.name) && !read(readOnly)) await Promise.all([loadDeathSummary(q.vhost,q.name),loadRedriveTargets(q.vhost,q.name)])
     }
     else if (x) set(exchangeData,result as ExchangeDetail)
     else if (listKinds.includes(view)) {
@@ -119,16 +121,28 @@ async function refresh(initial = false) {
   }
 }
 function isDeadLetter(vhost:string, name:string) {
-  return read(snapshot).queues.some(q=>q.vhost===vhost && q.name===name && q.isDlq)
+  const s = read(snapshot)
+  const row = s.queues.find(q => q.vhost === vhost && q.name === name)
+  if (s.broker === 'sqs') {
+    const detail = read(queueData)
+    const metadata = detail?.vhost === vhost && detail.name === name ? sqsInfo(detail) : undefined
+    return !!(metadata ?? row?.sqs)?.sourceQueues?.length
+  }
+  return row?.isDlq === true
+}
+// The SQS provider adds queue settings to the shared AMQP detail response.
+function sqsInfo(detail: QueueDetail) {
+  return (detail as QueueDetail & { sqs?: SqsQueueInfo }).sqs
 }
 function refreshDeadLetter() {
   const q = read(selectedQueue)
-  if (q && !read(readOnly)) void loadDeathSummary(q.vhost,q.name)
+  if (q && !read(readOnly) && read(snapshot).broker !== 'sqs') void loadDeathSummary(q.vhost,q.name)
   reload()
 }
 function navigate(action:()=>void) {
   generation++
   disarm()
+  resetPeekGuard()
   set(dlqExtra,'')
   action()
   set(issue,'')
@@ -239,7 +253,7 @@ export function setup(ctx: PanelContext) {
     if (visible && seconds > 0 && (!previousVisible || Date.now() - lastTick >= seconds*1000)) void refresh()
     previousVisible = visible
   }, 250)
-  return () => { clearInterval(timer); disposeActions() }
+  return () => { clearInterval(timer); resetPeekGuard(); disposeActions() }
 }
 
 export default function Panel() {
@@ -253,6 +267,12 @@ export default function Panel() {
   }
   const detail = read(queueData)
   const detailRow = detail && s.queues.find(q=>q.vhost===detail.vhost && q.name===detail.name)
+  const sqs = s.broker === 'sqs'
+  const queueSettings = sqs && detail ? sqsInfo(detail) ?? detailRow?.sqs : undefined
+  const detailProps = {
+    sqs, queueSettings, delayed: detailRow?.delayed, capabilities: s.capabilities,
+    onOpenQueue: (name: string) => { if (detail) openTarget({ kind: 'queue', vhost: detail.vhost, name }) }
+  }
   const ro = read(readOnly)
   const pickable = kind==='exchanges' || kind==='connections' && !ro
   const connectionRows = list?.kind === 'connections' ? list.rows : []
@@ -278,19 +298,19 @@ export default function Panel() {
     </Tab>
     {viewAvailable(s, 'flow') && <Tab value="flow" label="Flow">{kind==='flow'?<FlowView onOpen={openTarget}/>:null}</Tab>}
     <Tab value="queues" label="Queues">{kind==='queues' ? read(selectedQueue) ? <KitBox className="d-detail-screen" gap="none">
-      <KitBox className="d-detail-crumb" direction="row" align="center" gap="xs"><Button variant="ghost" onPress={()=>navigate(()=>{set(selectedQueue,null);set(queueData,null);set(dlqExtra,'')})}>Queues</Button><Text muted>/</Text><Text weight="medium" truncate>{read(selectedQueue)?.name}</Text>{detail && <><KitBox grow/>{isDeadLetter(detail.vhost,detail.name) ? <DeathBadges consumers={detail.consumers} actions={<MenuButton icon="more" id="dlq-extras" accessibleLabel="DLQ actions" items={[
-          ...(!ro?[{label:'Move to…',onPress:()=>set(dlqExtra,read(dlqExtra)==='move'?'':'move')},{label:'Source queues',onPress:()=>set(dlqExtra,read(dlqExtra)==='sources'?'':'sources')},...([{label:'Publish',mode:'publish'},{label:'Get messages',mode:'peek'},{label:'Purge…',mode:'purge',tone:'danger' as const},{label:'Delete queue',mode:'delete',tone:'danger' as const}].map(a=>({label:a.label,tone:a.tone,onPress:()=>{disarm();set(dlqExtra,read(dlqExtra)===a.mode?'':a.mode)}})))]:[]),{label:'Queue details',onPress:()=>set(dlqExtra,read(dlqExtra)==='details'?'':'details')}
-        ]}/>}/> : <QueueBadges detail={detail} threshold={detailRow ? queueThreshold(s,detailRow) : null}/>}</>}</KitBox>
+      <KitBox className="d-detail-crumb" direction="row" align="center" gap="xs"><Button variant="ghost" onPress={()=>navigate(()=>{set(selectedQueue,null);set(queueData,null);set(dlqExtra,'')})}>Queues</Button><Text muted>/</Text><Text weight="medium" truncate>{read(selectedQueue)?.name}</Text>{detail && <><KitBox grow/>{isDeadLetter(detail.vhost,detail.name) ? <DeathBadges consumers={detail.consumers} unknownConsumers={sqs} actions={<MenuButton icon="more" id="dlq-extras" accessibleLabel="DLQ actions" items={[
+          ...(!ro?[...(sqs ? [] : [{label:'Move to…',onPress:()=>set(dlqExtra,read(dlqExtra)==='move'?'':'move')},{label:'Source queues',onPress:()=>set(dlqExtra,read(dlqExtra)==='sources'?'':'sources')}]),...([{label:'Publish',mode:'publish'},{label:'Get messages',mode:'peek'},{label:'Purge…',mode:'purge',tone:'danger' as const},{label:'Delete queue',mode:'delete',tone:'danger' as const}].map(a=>({label:a.label,tone:a.tone,onPress:()=>{disarm();resetPeekGuard();set(dlqExtra,read(dlqExtra)===a.mode?'':a.mode)}})))]:[]),...(sqs ? [] : [{label:'Queue details',onPress:()=>set(dlqExtra,read(dlqExtra)==='details'?'':'details')}])
+        ]}/>}/> : <QueueBadges detail={detail} queueSettings={queueSettings} delayed={detailRow?.delayed} threshold={detailRow ? queueThreshold(s,detailRow) : null}/>}</>}</KitBox>
       {detail ? isDeadLetter(detail.vhost,detail.name) ? <KitBox className="d-dlq-detail" gap="none">
-        <DeathHeader vhost={detail.vhost} queue={detail.name} messages={detail.messages} readOnly={ro}/>
-        {!ro && <Redrive vhost={detail.vhost} queue={detail.name} messages={detail.messages} onDone={refreshDeadLetter}/>}
-        {!ro && read(dlqExtra)==='move' && <MoveMessages vhost={detail.vhost} queue={detail.name} queues={read(snapshot).queues.filter(q=>q.vhost===detail.vhost).map(q=>q.name)} onDone={refreshDeadLetter}/>}
-        {!ro && ['publish','peek','purge','delete'].includes(read(dlqExtra)) && <QueueActions dlq modeOverride={read(dlqExtra)} stream={detail.type==='stream'} hideRedrive vhost={detail.vhost} queue={detail.name} messages={detail.messages} onChanged={refreshDeadLetter} onDeleted={()=>navigate(()=>{set(selectedQueue,null);set(queueData,null)})}/>}
-        {read(dlqExtra)==='details' && <QueueDetails onTopologyChanged={topologyChanged} findUsages={read(findUsages)} detail={detail}/>}
-        {!ro && <DeathReasons vhost={detail.vhost} queue={detail.name} showSources={read(dlqExtra)==='sources'}/>}
-      </KitBox> : <QueueDetails badgesInCrumb onTopologyChanged={topologyChanged} findUsages={read(findUsages)} detail={detail} samples={read(queueHistory).queues[`${detail.vhost}|${detail.name}`]} threshold={detailRow ? queueThreshold(s,detailRow) : null}
-        messageSection={ro||detail.type==='stream'?undefined:<GetMessages vhost={detail.vhost} queue={detail.name} ready={detail.ready}/>}
-        children={ro?undefined:items=><QueueActions stream={detail.type === 'stream'} vhost={detail.vhost} queue={detail.name} messages={detail.messages} onChanged={reload} onDeleted={()=>navigate(()=>{set(selectedQueue,null);set(queueData,null)})} extraItems={items}/>}/> :read(issue)?null:<Skeleton shape="block" label="Loading queue"/>}
+        <DeathHeader vhost={detail.vhost} queue={detail.name} messages={detail.messages} readOnly={ro || sqs}/>
+        {!ro && !sqs && <Redrive vhost={detail.vhost} queue={detail.name} messages={detail.messages} onDone={refreshDeadLetter}/>}
+        {!ro && !sqs && read(dlqExtra)==='move' && <MoveMessages vhost={detail.vhost} queue={detail.name} queues={read(snapshot).queues.filter(q=>q.vhost===detail.vhost).map(q=>q.name)} onDone={refreshDeadLetter}/>}
+        {!ro && ['publish','peek','purge','delete'].includes(read(dlqExtra)) && <QueueActions dlq sqs={sqs} modeOverride={read(dlqExtra)} stream={s.capabilities?.stream !== false && detail.type==='stream'} hideRedrive vhost={detail.vhost} queue={detail.name} messages={detail.messages} onChanged={refreshDeadLetter} onDeleted={()=>navigate(()=>{set(selectedQueue,null);set(queueData,null)})}/>}
+        {(sqs || read(dlqExtra)==='details') && <QueueDetails {...detailProps} badgesInCrumb={sqs} onTopologyChanged={topologyChanged} findUsages={read(findUsages)} detail={detail}/>}
+        {sqs ? <SqsDeathReasons messages={fetchedMessages(detail.vhost, detail.name)} readOnly={ro}/> : !ro && s.capabilities?.xDeath !== false && <DeathReasons vhost={detail.vhost} queue={detail.name} showSources={read(dlqExtra)==='sources'}/>}
+      </KitBox> : <QueueDetails {...detailProps} badgesInCrumb onTopologyChanged={topologyChanged} findUsages={read(findUsages)} detail={detail} samples={read(queueHistory).queues[`${detail.vhost}|${detail.name}`]} threshold={detailRow ? queueThreshold(s,detailRow) : null}
+        messageSection={ro||s.capabilities?.stream !== false && detail.type==='stream'?undefined:<GetMessages sqs={sqs} vhost={detail.vhost} queue={detail.name} ready={detail.ready}/>}
+        children={ro?undefined:items=><QueueActions sqs={sqs} hideRedrive={sqs} stream={s.capabilities?.stream !== false && detail.type === 'stream'} vhost={detail.vhost} queue={detail.name} messages={detail.messages} onChanged={reload} onDeleted={()=>navigate(()=>{set(selectedQueue,null);set(queueData,null)})} extraItems={items}/>}/> :read(issue)?null:<Skeleton shape="block" label="Loading queue"/>}
       </KitBox>:<Stack gap="md">
       <QueuesList snapshot={s} history={read(queueHistory).queues} onOpen={(vhost,name)=>openTarget({kind:'queue',vhost,name})} footer={ro?undefined:<AddQueue onDone={reload}/>}/>
     </Stack>:null}</Tab>
