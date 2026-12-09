@@ -13,3 +13,12 @@ declare module 'node:path' {
 declare module 'node:os' {
   export function tmpdir(): string
 }
+declare module 'node:crypto' {
+  interface Digest {
+    update(data: string): Digest
+    digest(): Uint8Array
+    digest(encoding: 'hex'): string
+  }
+  export function createHash(algorithm: string): Digest
+  export function createHmac(algorithm: string, key: string | Uint8Array): Digest
+}
