@@ -9,7 +9,7 @@
   "icon": "assets/icon.png",
   "cover": {
     "path": "assets/cover.png",
-    "alt": "RabbitMQ Visualizer cover with 2.9k messages and 46 dead letters in the status bar, plus overview, message inspection and dead-letter topology panels."
+    "alt": "Queue Visualizer cover for RabbitMQ and Amazon SQS, with 2.9k messages and 46 dead letters in the status bar, plus overview, message inspection and dead-letter topology panels."
   },
   "screenshots": [
     {
@@ -41,6 +41,11 @@
       "path": "assets/screenshots/06-mcp-agents.png",
       "alt": "The list of rabbitmq MCP tools and an agent chat that lists queues, peeks at the DLQ and is refused a redrive because agent writes are off.",
       "caption": "MCP tools for agents"
+    },
+    {
+      "path": "assets/screenshots/07-sqs.png",
+      "alt": "An Amazon SQS overview for us-east-1 with orders, orders-dlq, a FIFO queue with 3 delayed messages and unknown consumers, beside a running DLQ move task at 7 of 12.",
+      "caption": "Amazon SQS queues and move-task redrive"
     }
   ],
   "author": {
@@ -86,7 +91,7 @@
         "text": "RabbitMQ…",
         "icon": "layers",
         "tone": "neutral",
-        "tooltip": "RabbitMQ Visualizer",
+        "tooltip": "Queue Visualizer",
         "command": "rabbitmq.openPanel"
       }
     ],
