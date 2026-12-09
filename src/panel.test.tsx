@@ -542,3 +542,33 @@ test('reserved and default exchanges cannot be deleted', async () => {
     } finally { await view.unmount() }
   }
 })
+
+import { sqsSnapshot, sqsQueueDetail } from './fixtures'
+
+const sqsHost = (extra: NonNullable<Parameters<typeof mockHost>[0]>['requests'] = {}) => mockHost({ requests: {
+  'rmq.snapshot': () => sqsSnapshot, 'rmq.refresh': () => sqsSnapshot,
+  'rmq.queue': ({ name }) => sqsQueueDetail(name), ...extra
+} })
+async function openSqs(view: Awaited<ReturnType<typeof mount>>, queue: string) {
+  await view.select({ label: 'RabbitMQ views' }, 'queues')
+  await view.press({ type: 'Button', text: queue })
+}
+
+test('SQS falls back from a hidden tab and shows queue metadata', async () => {
+  const view = await mount(panel, { host: sqsHost(), persisted: { plugin: { activeTab: 'flow' } } })
+  try {
+    assert.equal(view.valueOf({ label: 'RabbitMQ views' }), 'overview')
+    assert.ok(view.find({ text: 'Amazon SQS · us-east-1' }))
+    assert.ok(view.find({ text: '—' }))
+    assert.ok(view.find({ text: 'FIFO' }))
+    assert.ok(view.find({ text: 'delayed 3' }))
+    for (const name of ['Flow', 'Topology', 'Exchanges', 'Connections', 'Channels', 'Cluster', 'Admin']) {
+      assert.equal(view.find({ text: name }), null)
+    }
+    await view.select({ label: 'RabbitMQ views' }, 'queues')
+    assert.ok(view.find({ text: /— consumers/ }))
+    assert.ok(view.find({ text: 'FIFO' }))
+    assert.ok(view.find({ text: 'delayed 3' }))
+    assert.deepEqual(view.refusals, [])
+  } finally { await view.unmount() }
+})
