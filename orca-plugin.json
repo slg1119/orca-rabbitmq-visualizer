@@ -3,9 +3,9 @@
   "execution": "trusted-worker",
   "id": "rabbitmq-visualizer",
   "publisher": "slg1119",
-  "name": "RabbitMQ Visualizer",
+  "name": "Queue Visualizer: RabbitMQ & SQS",
   "version": "1.3.0",
-  "description": "RabbitMQ in Orca: live status bar, a management-console panel (queues, exchanges, connections, topology, admin, live flow), publishing, DLQ redrive, watchlist, alerts, broker profiles and an MCP server for agents.",
+  "description": "RabbitMQ and Amazon SQS in Orca: live status bar, queue monitoring, publishing, DLQ redrive, watchlist, alerts, broker profiles and an MCP server for agents. Manage exchanges, connections, topology and live flow for RabbitMQ.",
   "icon": "assets/icon.png",
   "cover": {
     "path": "assets/cover.png",
