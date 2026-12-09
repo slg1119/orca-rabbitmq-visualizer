@@ -9,12 +9,12 @@
   "icon": "assets/icon.png",
   "cover": {
     "path": "assets/cover.png",
-    "alt": "Queue Visualizer cover for RabbitMQ and Amazon SQS: 2.9k messages and 46 dead letters in the status bar, plus overview, message and topology panels."
+    "alt": "Queue Visualizer cover: the status bar item with 2.9k messages and 46 dead letters, beside the broker overview of a demo RabbitMQ."
   },
   "screenshots": [
     {
       "path": "assets/screenshots/01-status-overview.png",
-      "alt": "A mock Orca workspace showing the broker overview, alerts, watched queues and a status tooltip, with an hourly throughput chart alongside.",
+      "alt": "The status bar item and its tooltip beside the broker overview, with queue depth and an hourly throughput chart for a demo broker.",
       "caption": "Status bar and overview"
     },
     {
@@ -34,12 +34,12 @@
     },
     {
       "path": "assets/screenshots/05-dlq-watchlist.png",
-      "alt": "Watched queues, the 46-dead-letter alert and the status bar beside jobs.dlq, showing redrive to jobs and recent failure reasons from x-death.",
+      "alt": "jobs.dlq with redrive to jobs and recent failure reasons from x-death, beside the 46-dead-letter alert and watched queues.",
       "caption": "DLQ redrive, watchlist and alerts"
     },
     {
       "path": "assets/screenshots/06-mcp-agents.png",
-      "alt": "The list of rabbitmq MCP tools and an agent chat that lists queues, peeks at the DLQ and is refused a redrive because agent writes are off.",
+      "alt": "The MCP tool list and an agent chat that lists queues, peeks at the DLQ and is refused a redrive because agent writes are off.",
       "caption": "MCP tools for agents"
     }
   ],

@@ -4,7 +4,7 @@
 
 [English](README.md) | **한국어**
 
-<img src="assets/cover.png" alt="Queue Visualizer: 데모 브로커의 상태 표시줄 항목과 겹쳐 놓은 패널" width="100%">
+<img src="assets/cover.png" alt="Queue Visualizer: 데모 브로커의 상태 표시줄 항목과 브로커 개요" width="100%">
 
 <h1><img src="assets/icon.png" alt="" width="40" align="center">&nbsp;Queue Visualizer: RabbitMQ &amp; SQS</h1>
 

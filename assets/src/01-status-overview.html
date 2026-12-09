@@ -1,68 +1,19 @@
-<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="media.css"></head><body>
-<div class="bg"></div><div class="grid"></div><div class="noise"></div>
-
-<div class="copy" style="left:80px;top:84px;width:480px">
-  <div class="eyebrow"><img src="icon.svg" alt="">Queue Visualizer</div>
-  <h1>Your broker,<br><span class="grad">at a glance.</span></h1>
-  <p class="sub">A live status bar item in every workspace, and an overview with watched queues, totals, alerts and trends.</p>
+<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="media.css"></head>
+<body data-head="840" data-top="600" data-dlq="1" data-seed="3">
+<div class="copy" style="left:88px;top:92px;width:640px">
+  <h1>Your broker<br>at a glance.</h1>
+  <p class="sub">Queue depth, rates and dead letters in the status bar, with the full overview one click away.</p>
 </div>
-
-<div class="card" style="left:80px;top:464px;width:514px">
-  <div class="shot" data-src="showcase-overview.dark" data-cuts="Throughput" data-scale="0.8"></div>
-</div>
-
-<div class="win" style="left:620px;top:56px;width:920px;height:888px">
-  <div class="titlebar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="t">demo-shop — orders/consumer.ts</span></div>
-  <div class="ws">
-    <div class="editor">
-      <div class="tabs"><span class="on">consumer.ts</span><span>.env</span></div>
-<pre class="code"><span class="ln">1</span><span class="k">import</span> { connect } <span class="k">from</span> <span class="s">'amqplib'</span>
-<span class="ln">2</span><span class="k">import</span> { reserve } <span class="k">from</span> <span class="s">'./inventory'</span>
-<span class="ln">3</span>
-<span class="ln">4</span><span class="k">const</span> conn <span class="p">=</span> <span class="k">await</span> <span class="f">connect</span>(env.AMQP_URL)
-<span class="ln">5</span><span class="k">const</span> ch <span class="p">=</span> <span class="k">await</span> conn.<span class="f">createChannel</span>()
-<span class="ln">6</span><span class="k">await</span> ch.<span class="f">prefetch</span>(<span class="n">50</span>)
-<span class="ln">7</span>
-<span class="ln">8</span>ch.<span class="f">consume</span>(<span class="s">'orders.created'</span>, <span class="k">async</span> msg <span class="p">=&gt;</span> {
-<span class="ln">9</span>  <span class="k">const</span> order <span class="p">=</span> JSON.<span class="f">parse</span>(msg.content)
-<span class="ln">10</span>  <span class="k">try</span> {
-<span class="ln">11</span>    <span class="k">await</span> <span class="f">reserve</span>(order.items)
-<span class="ln">12</span>    ch.<span class="f">ack</span>(msg)
-<span class="ln">13</span>  } <span class="k">catch</span> (err) {
-<span class="ln">14</span>    <span class="c">// Reject without requeue</span>
-<span class="ln">15</span>    ch.<span class="f">nack</span>(msg, <span class="n">false</span>, <span class="n">false</span>)
-<span class="ln">16</span>  }
-<span class="ln">17</span>})</pre>
-      <div class="term"><div class="term-h"><span class="on">Terminal</span><span>Problems</span><span>Output</span></div>
-<pre><span class="dim">$</span> npm run consumer
-<span class="dim">[orders]</span> connected · prefetch 50
-<span class="dim">[orders]</span> ord_7f3k29 reserved 2 items <span class="ok">✓</span>
-<span class="dim">[orders]</span> ord_7f3k2a reserved 1 item <span class="ok">✓</span>
-<span class="dim">[orders]</span> ord_7e91c4 payment_declined <span class="bad">→ nack</span>
-<span class="dim">[orders]</span> ord_7f3k2b reserved 3 items <span class="ok">✓</span>
-<span class="dim">[orders]</span> ord_7e93aa SKU-LAMP-02 out of stock <span class="bad">→ nack</span>
-<span class="dim">[orders]</span> ord_7f3k2c reserved 1 item <span class="ok">✓</span><span class="cursor"></span></pre></div>
-    </div>
-    <div class="sidebar" style="width:544px">
-      <div class="sidebar-tab"><svg viewBox="0 0 24 24" fill="none" stroke="#a5b4fc" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 2 10 5-10 5L2 7l10-5Z"/><path d="m2 17 10 5 10-5"/><path d="m2 12 10 5 10-5"/></svg>RabbitMQ</div>
-      <div class="shot" data-src="showcase-overview.dark" data-cuts="header:Watched+10" data-scale="0.85"></div>
-    </div>
-  </div>
-  <div class="statusbar">
-    <div class="sb"><span>⎇ main</span><span>↻ 0 ↓ 2</span><span>demo-shop</span></div>
-    <div class="sb"><span>Ln 8, Col 21</span><span>TypeScript</span>
-      <span class="rmq">⚠ <span class="v">2.9k msgs</span><span class="sep">·</span><span class="up">↑71/s</span> <span class="down">↓70/s</span><span class="sep">·</span><span class="dlq">DLQ 46</span></span></div>
-  </div>
-</div>
-<div class="tooltip" style="left:80px;bottom:94px">RabbitMQ rabbit@local (4.2) · localhost:15672
+<div class="tooltip" style="left:88px;top:500px">RabbitMQ rabbit@local (4.2) · localhost:15672
 <em>Messages 2,867</em> · 48 unacked
 In 71/s · Out 70/s
 19 queues · 26 consumers
 <b>⚠ 46 messages in 2 DLQs</b>
-Top queues
-  analytics.events  1,484
-  orders.created       898
-Click to open the RabbitMQ panel</div>
+Click to open the panel</div>
+<div class="strip" style="left:88px;top:672px"><span>main</span><span>demo-shop</span><span>TypeScript</span><span class="rmq">⚠ <span class="v">2.9k msgs</span><span class="sep">|</span><span class="up">↑71/s</span> <span class="down">↓70/s</span><span class="sep">|</span><span class="dlq">DLQ 46</span></span></div>
+<div class="panel" style="left:840px;top:72px;width:672px">
+  <div class="shot" data-src="showcase-overview.dark" data-cuts="header:Broker overview,Queues by depth:Throughput" data-scale="1.05"></div>
+</div>
+<script src="lanes.js"></script>
 <script src="../../.orca/shots/showcase/layout.js"></script>
-<script src="media.js"></script>
-</body></html>
+<script src="media.js"></script></body></html>

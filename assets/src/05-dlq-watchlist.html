@@ -1,18 +1,15 @@
-<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="media.css"></head><body>
-<div class="bg"></div><div class="grid"></div><div class="noise"></div>
-<div class="copy" style="left:80px;top:84px;width:520px">
-  <div class="eyebrow"><img src="icon.svg" alt="">Dead letters &amp; alerts</div>
-  <h1>Dead letters,<br><span class="grad">handled.</span></h1>
-  <p class="sub">Pin the queues you care about, get alerted when a DLQ fills, read why each message died and redrive it to its source.</p>
+<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="media.css"></head>
+<body data-head="360" data-top="640" data-dlq="7" data-seed="17">
+<div class="copy" style="left:88px;top:92px;width:520px">
+  <h1>Dead letters,<br>handled.</h1>
+  <p class="sub">Get alerted when a DLQ fills, see why each message died, and send it back to its source.</p>
 </div>
-<div class="card" style="left:80px;top:386px;width:562px">
-  <div class="shot" data-src="showcase-overview.dark" data-cuts="Alerts:Watched+6" data-scale="0.875"></div>
-</div>
-<div class="strip" style="left:80px;top:834px"><span>⎇ main</span><span>demo-shop</span><span class="rmq">⚠ <span class="v">2.9k msgs</span><span class="sep">·</span><span class="up">↑71/s</span> <span class="down">↓70/s</span><span class="sep">·</span><span class="dlq">DLQ 46</span></span></div>
-<div class="win" style="left:684px;top:64px;width:642px">
-  <div class="titlebar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="t">jobs.dlq</span></div>
+<div class="panel" style="left:880px;top:72px;width:640px">
   <div class="shot" data-src="showcase-dlq.dark" data-cuts="jobs.dlq-6:Latest dead letters+5" data-scale="1"></div>
 </div>
-
+<div class="panel raised" style="left:360px;top:600px;width:490px">
+  <div class="shot" data-src="showcase-overview.dark" data-cuts="Alerts:Watched+6" data-scale="0.765"></div>
+</div>
+<script src="lanes.js"></script>
 <script src="../../.orca/shots/showcase/layout.js"></script>
 <script src="media.js"></script></body></html>

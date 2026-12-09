@@ -1,21 +1,15 @@
-<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="media.css"></head><body>
-<div class="bg"></div><div class="grid"></div><div class="noise"></div>
-<div class="copy" style="left:72px;top:84px;width:385px">
-  <div class="eyebrow"><img src="icon.svg" alt="">Topology</div>
-  <h1>See how messages <span class="grad">really flow.</span></h1>
-  <p class="sub">A routing tree from exchanges through bindings to queues, and dead-letter chains that end in DLQs. Press Enter on any node to open it.</p>
-  <div class="points">
-    <div class="point"><i>⑂</i>Topic, direct and fanout routing at a glance</div>
-    <div class="point"><i>↯</i>DLQs holding messages called out first</div>
-  </div>
+<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="media.css"></head>
+<body data-head="560" data-top="560" data-dlq="2" data-seed="13">
+<div class="copy" style="left:88px;top:92px;width:440px">
+  <h1>See where<br>every<br>message<br>goes.</h1>
+  <p class="sub">Follow exchanges through bindings to queues, and dead-letter chains down to their DLQs.</p>
 </div>
-<div class="win" style="left:486px;top:64px;width:527px">
-  <div class="titlebar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="t">Topology · routing tree</span></div>
+<div class="panel" style="left:560px;top:72px;width:525px">
   <div class="shot" data-src="showcase-topology.dark" data-cuts="Routing view:Routing tree+4" data-scale="0.82"></div>
 </div>
-<div class="win" style="left:1030px;top:228px;width:527px">
-  <div class="titlebar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="t">Topology · dead-letter chains</span></div>
+<div class="panel raised" style="left:1020px;top:300px;width:525px">
   <div class="shot" data-src="showcase-topology-dlx.dark" data-cuts="Dead letters view" data-scale="0.82"></div>
 </div>
+<script src="lanes.js"></script>
 <script src="../../.orca/shots/showcase/layout.js"></script>
 <script src="media.js"></script></body></html>

@@ -4,7 +4,7 @@
 
 **English** | [한국어](README.ko.md)
 
-<img src="assets/cover.png" alt="Queue Visualizer: the status bar item and stacked panels of a demo broker" width="100%">
+<img src="assets/cover.png" alt="Queue Visualizer: the status bar item and the broker overview of a demo broker" width="100%">
 
 <h1><img src="assets/icon.png" alt="" width="40" align="center">&nbsp;Queue Visualizer: RabbitMQ &amp; SQS</h1>
 
