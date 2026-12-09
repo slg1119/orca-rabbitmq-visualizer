@@ -71,7 +71,29 @@ test('SQS publish and replay pass FIFO options through to the provider', async (
     assert.deepEqual(await worker.request('rmq.replay', { ...dest, messages: [{
       payload: 'order', payloadEncoding: 'string', properties: { sqs: { messageGroupId: 'payments' } }
     }] }), result)
-    assert.deepEqual(options, [sqs, { messageGroupId: 'payments' }])
+    assert.deepEqual(options, [sqs, { messageGroupId: 'payments', deduplicationId: 'messages.json-0' }])
+  } finally { await worker.deactivate() }
+})
+
+test('FIFO replay preserves explicit options and generates one deduplication ID per file message', async () => {
+  const options: unknown[] = []
+  const worker = await mountSqs({ publish: async input => { options.push(input.sqs); return { routed: true } } })
+  try {
+    const dest = { vhost: 'us-east-1', exchange: '', routingKey: 'payments.fifo', ratePerSecond: 500 }
+    const message = { payload: 'order', payloadEncoding: 'string' as const, properties: { sqs: { messageGroupId: 'archived' } } }
+    const request = { ...dest, fileName: 'orders.json', messages: [message, message], sqs: { messageGroupId: 'payments' } }
+    assert.deepEqual(await worker.request('rmq.replay', request), { sent: 2, routed: 2, unrouted: 0 })
+    assert.deepEqual(options.splice(0), [
+      { messageGroupId: 'payments', deduplicationId: 'orders.json-0' },
+      { messageGroupId: 'payments', deduplicationId: 'orders.json-1' },
+    ])
+    const explicit = { messageGroupId: 'express', deduplicationId: 'keep-me', delaySeconds: 0 }
+    await worker.request('rmq.replay', { ...request, messages: [message], sqs: explicit })
+    assert.deepEqual(options.splice(0), [explicit])
+
+    await worker.request('rmq.replay', { ...request, fileName: '주문 export.json', messages: [message] })
+    const generated = options[0] as { deduplicationId: string }
+    assert.match(generated.deduplicationId, /^[a-f0-9]{64}-0$/)
   } finally { await worker.deactivate() }
 })
 
