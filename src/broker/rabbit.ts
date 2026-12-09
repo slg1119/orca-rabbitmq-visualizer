@@ -1,4 +1,4 @@
-import { fetchRaw, getQueue, listQueueBindings, listExchanges, publish, getMessages, purgeQueue, deleteQueue, declareQueue } from '../client'
+import { fetchRaw, getQueue, listQueueBindings, listExchanges, publish, publishRaw, getMessages, purgeQueue, deleteQueue, declareQueue } from '../client'
 import { queueDetail } from '../console-model'
 import type { Config } from '../model'
 import { RABBIT_CAPABILITIES, type BrokerProvider } from './provider'
@@ -15,7 +15,9 @@ export function rabbitProvider(config: Config, password: string): BrokerProvider
       const sourceTypes = Object.fromEntries(types.filter(x => x.vhost === vhost).map(x => [String(x.name), String(x.type)]))
       return { ...detail, sourceTypes }
     },
-    publish: input => publish(config, password, input),
+    publish: input => input.rawProperties
+      ? publishRaw(config, password, input.vhost, input.exchange ?? '', input.routingKey, input.rawProperties, input.payload, input.payloadEncoding ?? 'string')
+      : publish(config, password, input),
     getMessages: (vhost, queue, count, requeue) => getMessages(config, password, vhost, queue, count, requeue),
     purgeQueue: (vhost, queue) => purgeQueue(config, password, vhost, queue),
     deleteQueue: (vhost, queue, opts) => deleteQueue(config, password, vhost, queue, opts),

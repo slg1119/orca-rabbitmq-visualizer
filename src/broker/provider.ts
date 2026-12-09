@@ -23,7 +23,11 @@ export const SQS_CAPABILITIES: Capabilities = {
 }
 
 export type QueueOptions = { durable: boolean; auto_delete: boolean; arguments: Record<string, unknown> }
-export type BrokerPublishInput = PublishInput & { sqs?: SqsPublishOptions }
+export type BrokerPublishInput = PublishInput & {
+  sqs?: SqsPublishOptions
+  /** Replay supplies captured AMQP properties, including nested header values. */
+  rawProperties?: Record<string, unknown>
+}
 
 export interface BrokerProvider {
   readonly kind: BrokerKind
