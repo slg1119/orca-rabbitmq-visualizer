@@ -1,7 +1,7 @@
 // Capture Orca store media from the JetBrains sibling's fixture server and the Orca SQS fixture.
 // Run with Node 22+ and JDK 21. Playwright, Chromium and esbuild come from the sibling checkout.
 import { spawn } from 'node:child_process'
-import { access, mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises'
+import { access, mkdir, mkdtemp, readdir, readFile, rm, symlink, writeFile } from 'node:fs/promises'
 import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
@@ -203,7 +203,7 @@ async function captureTheme(browser, base, snapshot, theme, layout, sqsFixture) 
     const text = label => page.getByText(label, { exact: true })
     const button = name => page.getByRole('button', { name, exact: true })
     const panel = selector => page.locator(selector)
-    const shot = async (screen, anchors = {}) => {
+    const shot = async (screen, anchors = {}, { contentOnly = false } = {}) => {
       const name = `showcase-${screen}.${theme}`
       await page.mouse.move(0, 0)
       await page.evaluate(async () => {
@@ -214,21 +214,25 @@ async function captureTheme(browser, base, snapshot, theme, layout, sqsFixture) 
       // The rail and status bar are pinned to the viewport, so grow the viewport to the whole
       // page: a full-page capture would otherwise paint them where the first screen ends.
       const viewport = page.viewportSize()
-      await page.setViewportSize({ width: viewport.width, height: await page.evaluate(() => document.documentElement.scrollHeight) })
+      const height = await page.evaluate(() => document.documentElement.scrollHeight)
+      await page.setViewportSize({ width: viewport.width, height })
       await page.waitForTimeout(150)
+      // Insets start partway down the page. Keep the content column without bisecting rail icons.
+      const header = panel('.d-shell-header')
+      const x = contentOnly ? await header.evaluate(el => Math.round(el.getBoundingClientRect().left)) : 0
+      const width = viewport.width - x
       const bounds = locator => locator.evaluate(el => {
         const rect = el.getBoundingClientRect()
         return [Math.floor(rect.top + window.scrollY), Math.ceil(rect.bottom + window.scrollY)]
       })
       const entries = await Promise.all(Object.entries(anchors).map(async ([label, locator]) => [label, await bounds(locator)]))
       layout[name] = {
-        width: page.viewportSize().width,
-        height: await page.evaluate(() => document.documentElement.scrollHeight),
+        width, height,
         // The view tabs live in the left rail now; "header" cuts end at the header bar.
-        tabs: await bounds(panel('.d-shell-header')),
+        tabs: await bounds(header),
         ...Object.fromEntries(entries)
       }
-      await page.screenshot({ path: join(shots, name + '.png'), animations: 'disabled' })
+      await page.screenshot({ path: join(shots, name + '.png'), clip: { x, y: 0, width, height }, animations: 'disabled' })
       await page.setViewportSize(viewport)
       console.log('Captured', name)
     }
@@ -257,7 +261,7 @@ async function captureTheme(browser, base, snapshot, theme, layout, sqsFixture) 
       await shot('sqs-redrive', {
         'Queue': panel('.d-detail-crumb'),
         'Redrive': panel('.d-redrive-design')
-      })
+      }, { contentOnly: true })
       return
     }
     await text('Throughput').waitFor()
@@ -286,7 +290,7 @@ async function captureTheme(browser, base, snapshot, theme, layout, sqsFixture) 
       'Depth': panel('.d-detail-summary'),
       'Sections': page.getByRole('tablist', { name: 'Queue sections' }),
       'Bindings': panel('.d-binding-list')
-    })
+    }, { contentOnly: true })
     await section('Messages').click()
     await page.getByRole('textbox', { name: 'Messages', exact: true }).fill('2')
     await button('Get message(s)').click()
@@ -296,7 +300,7 @@ async function captureTheme(browser, base, snapshot, theme, layout, sqsFixture) 
     await shot('get-messages', {
       'Queue actions': panel('.d-detail-actions'),
       'Get messages': panel('.d-message-section')
-    })
+    }, { contentOnly: true })
     await button('Publish').click()
     await page.getByLabel('Headers', { exact: true }).fill(template.headers)
     await page.getByLabel('Properties', { exact: true }).fill(template.properties)
@@ -306,7 +310,7 @@ async function captureTheme(browser, base, snapshot, theme, layout, sqsFixture) 
     await shot('publish', {
       'Publish message': panel('details').filter({ has: text('Publish message') }),
       'Publish submit': button('Publish message')
-    })
+    }, { contentOnly: true })
 
     await panel('.d-detail-crumb').getByRole('button', { name: 'Queues' }).click()
     await openQueue('jobs.dlq')
@@ -333,7 +337,7 @@ async function captureTheme(browser, base, snapshot, theme, layout, sqsFixture) 
     await shot('topology-dlx', {
       'Dead letters view': panel('.d-topology-screen'),
       'Dead-letter chains': panel('.f1-dead-chains')
-    })
+    }, { contentOnly: true })
 
     for (const [name, width, selector] of [
       ['Exchanges', 760, '.d-resource-row'],
@@ -347,6 +351,27 @@ async function captureTheme(browser, base, snapshot, theme, layout, sqsFixture) 
     }
   } finally {
     await context.close()
+  }
+}
+
+// Chrome's --screenshot succeeds even if media.js throws halfway through composing a panel.
+async function checkCompositions(browser) {
+  const sources = new URL('../assets/src/', import.meta.url)
+  const page = await browser.newPage({ viewport: { width: 1600, height: 1000 } })
+  const errors = []
+  page.on('pageerror', error => errors.push(error.message))
+  try {
+    for (const file of await readdir(sources)) {
+      if (!file.endsWith('.html') || file === 'icon.html') continue
+      await page.goto(new URL(file, sources).href)
+      if (errors.length) throw new Error(`${file}: ${errors.join(', ')}`)
+      const invalid = await page.evaluate(() => Array.from(document.querySelectorAll('.shot'))
+        .filter(shot => !shot.offsetHeight || [...shot.querySelectorAll('img')].some(img => !img.naturalWidth))
+        .map(shot => shot.dataset.src))
+      if (invalid.length) throw new Error(`${file}: empty or missing captures: ${invalid.join(', ')}`)
+    }
+  } finally {
+    await page.close()
   }
 }
 
@@ -391,6 +416,7 @@ async function main() {
     const sqsFixture = await loadSqsFixture(runDir)
     await captureTheme(browser, base, sqsFixture.sqsSnapshot, 'dark', layout, sqsFixture)
     await writeFile(join(shots, 'layout.js'), `window.LAYOUT = ${JSON.stringify(layout, null, 2)};\n`)
+    await checkCompositions(browser)
   } finally {
     try {
       await browser?.close()
