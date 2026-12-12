@@ -211,6 +211,11 @@ async function captureTheme(browser, base, snapshot, theme, layout, sqsFixture) 
         window.scrollTo(0, 0)
         await document.fonts.ready
       })
+      // The rail and status bar are pinned to the viewport, so grow the viewport to the whole
+      // page: a full-page capture would otherwise paint them where the first screen ends.
+      const viewport = page.viewportSize()
+      await page.setViewportSize({ width: viewport.width, height: await page.evaluate(() => document.documentElement.scrollHeight) })
+      await page.waitForTimeout(150)
       const bounds = locator => locator.evaluate(el => {
         const rect = el.getBoundingClientRect()
         return [Math.floor(rect.top + window.scrollY), Math.ceil(rect.bottom + window.scrollY)]
@@ -219,10 +224,12 @@ async function captureTheme(browser, base, snapshot, theme, layout, sqsFixture) 
       layout[name] = {
         width: page.viewportSize().width,
         height: await page.evaluate(() => document.documentElement.scrollHeight),
-        tabs: await bounds(page.getByRole('tablist')),
+        // The view tabs live in the left rail now; "header" cuts end at the header bar.
+        tabs: await bounds(panel('.d-shell-header')),
         ...Object.fromEntries(entries)
       }
-      await page.screenshot({ path: join(shots, name + '.png'), fullPage: true, animations: 'disabled' })
+      await page.screenshot({ path: join(shots, name + '.png'), animations: 'disabled' })
+      await page.setViewportSize(viewport)
       console.log('Captured', name)
     }
     const resize = width => page.setViewportSize({ width, height: 800 })
@@ -271,16 +278,18 @@ async function captureTheme(browser, base, snapshot, theme, layout, sqsFixture) 
 
     await resize(640)
     await openQueue(orders)
-    await text('Bindings').waitFor()
+    const section = name => page.getByRole('tablist', { name: 'Queue sections' }).getByRole('tab', { name })
+    await section(/^Bindings/).click()
+    await panel('.d-binding-list').waitFor()
     await shot('queue-detail', {
       'orders.created': panel('.d-detail-crumb'),
       'Depth': panel('.d-detail-summary'),
-      'Rates': panel('.d-detail-rates'),
-      'Arguments': panel('.f1-panel').filter({ has: text('Arguments') }),
+      'Sections': page.getByRole('tablist', { name: 'Queue sections' }),
       'Bindings': panel('.d-binding-list')
     })
-    await page.getByLabel('Messages', { exact: true }).fill('2')
-    await button('Get messages').click()
+    await section('Messages').click()
+    await page.getByRole('textbox', { name: 'Messages', exact: true }).fill('2')
+    await button('Get message(s)').click()
     await panel('.d-message-card').nth(1).waitFor()
     await button('Queue actions').click()
     await text('Search / export').click()
