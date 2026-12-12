@@ -1,6 +1,7 @@
 import { assert, mockHost, mount, test, hostError } from 'orca/testing'
 import * as panel from './panel'
 import { healthy, down, warning } from './fixtures'
+import { DEFAULT_CONFIG, summarize } from './model'
 test('renders stats and filters queues', async () => {
   const view = await mount(panel,{host:mockHost({requests:{'rmq.snapshot':()=>healthy,'rmq.refresh':()=>healthy}})})
   try {
@@ -295,6 +296,54 @@ test('overview alert and queue row navigation use their explicit queue targets',
     await view.select({ label: 'Queue Visualizer views' }, 'overview')
     await view.press({ type: 'Button', text: 'jobs' })
     assert.deepEqual(calls[1], { vhost: '/', name: 'jobs' })
+    assert.deepEqual(view.errors, [])
+  } finally { await view.unmount() }
+})
+
+test('overview expands the first three alerts locally and keeps the hidden queue target', async () => {
+  const snapshot = summarize({ overview: {}, nodes: [], queues: [
+    { name: 'orders', messages: 200, consumers: 1 },
+    { name: 'billing', messages: 100, consumers: 1 },
+    { name: 'orders.dlq', vhost: 'shop', messages: 12 }
+  ] }, { ...DEFAULT_CONFIG, warnAt: 50 }, [], Date.now())
+  const calls: unknown[] = []
+  const view = await mount(panel, { host: mockHost({ requests: {
+    'rmq.snapshot': () => snapshot, 'rmq.refresh': () => snapshot,
+    'rmq.queue': input => { calls.push(input); return jobsDetail }
+  } }) })
+  try {
+    for (const text of ['In', 'Out', 'Unacked', 'Consumers', 'Needs attention', 'Queues by depth']) assert.ok(view.find({ text }), text)
+    const actions = () => view.findAll({ type: 'Button', text: /^(Redrive|Open|Peek)$/ }).map(n => n.text)
+    assert.deepEqual(actions(), ['Redrive', 'Open', 'Open'])
+    const persisted = { ...view.persisted.plugin }
+    await view.press({ text: 'Show 1 more' })
+    assert.deepEqual(actions(), ['Redrive', 'Open', 'Open', 'Peek'])
+    assert.deepEqual(view.persisted.plugin, persisted)
+    await view.press({ text: 'Show less' })
+    assert.deepEqual(actions(), ['Redrive', 'Open', 'Open'])
+    await view.press({ text: 'Show 1 more' })
+    await view.press({ text: 'Peek' })
+    assert.deepEqual(calls[0], { vhost: 'shop', name: 'orders.dlq' })
+    assert.deepEqual(view.errors, [])
+  } finally { await view.unmount() }
+})
+
+test('overview and filtered queues use the same message scale for depth and threshold', async () => {
+  const snapshot = summarize({ overview: {}, nodes: [], queues: [
+    { name: 'large', messages: 200 }, { name: 'small', messages: 100 }
+  ] }, { ...DEFAULT_CONFIG, warnAt: 50 }, [], Date.now())
+  const view = await mount(panel, { host: mockHost({ requests: {
+    'rmq.snapshot': () => snapshot, 'rmq.refresh': () => snapshot
+  } }) })
+  try {
+    const levels = (label: string) => view.findAll({ type: 'Progress', label }).map(n => n.props.value)
+    assert.deepEqual(levels('Queue depth'), [100, 50])
+    assert.deepEqual(levels('Threshold'), [25, 25])
+    await view.select({ label: 'Queue Visualizer views' }, 'queues')
+    await view.type({ label: 'Filter queues' }, 'small', { replace: true })
+    assert.deepEqual(levels('Queue depth'), [50])
+    assert.deepEqual(levels('Threshold'), [25])
+    assert.ok(view.find({ text: '1 of 2 queues' }))
     assert.deepEqual(view.errors, [])
   } finally { await view.unmount() }
 })
