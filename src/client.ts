@@ -398,6 +398,16 @@ export const listPermissions = (c: Config, p: string) => list<Record<string, unk
 
 export const listPolicies = (c: Config, p: string) => list<Record<string, unknown>>(c, p, '/api/policies')
 
+export async function putPolicy(c: Config, p: string, input: import('./protocol-admin').PutPolicyRequest): Promise<void> {
+  await api(c, p, 'PUT', `/api/policies/${v(input.vhost)}/${n(input.name)}`, {
+    pattern: input.pattern, 'apply-to': input.applyTo, priority: input.priority, definition: input.definition
+  })
+}
+
+export async function deletePolicy(c: Config, p: string, input: import('./protocol-admin').PolicyTarget): Promise<void> {
+  await api(c, p, 'DELETE', `/api/policies/${v(input.vhost)}/${n(input.name)}`)
+}
+
 export const listFeatureFlags = (c: Config, p: string) =>
   list<Record<string, unknown>>(c, p, '/api/feature-flags?columns=name,state,stability,desc')
 
