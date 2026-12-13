@@ -337,3 +337,52 @@ html.light {
 .d-tap-message .o-codeview .d-json-string { color: color-mix(in srgb, var(--h-green) 68%, var(--h-view-code-text)); }
 .d-tap-message .o-codeview :is(.d-json-number, .d-json-bool) { color: var(--h-amber); }
 .d-tap-message .o-codeview .d-json-punct { color: var(--h-view-code-text); }
+
+/* Add queue. Keep native radio focus and arrow-key navigation in the type selector. */
+.h-add-queue { container-type: inline-size; }
+.h-add-queue .h-queue-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: end;
+}
+@container (width < 370px) {
+  .h-add-queue .h-queue-fields { grid-template-columns: minmax(0, 1fr); }
+}
+.h-add-queue .o-field { gap: 4px; }
+.h-add-queue .o-label { color: var(--h-text-2); font-size: 11.5px; }
+.h-add-queue .h-queue-fields .o-input {
+  min-height: 30px;
+  padding: 4px 9px;
+  font: 12px/1.4 var(--h-mono);
+}
+.h-add-queue .h-queue-fields .o-input:not(.invalid) { border-color: var(--h-line-strong); }
+.h-add-queue .h-queue-fields .o-select { height: 30px; padding-inline-end: 30px; }
+.h-add-queue .o-field:has(> .o-select)::after { bottom: 13px; }
+.h-add-queue .o-radios.horizontal {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--h-line);
+  border-radius: var(--h-radius-sm);
+  background: var(--h-rail);
+}
+.h-add-queue .o-radios.horizontal .o-check {
+  min-height: 26px;
+  justify-content: center;
+  border-radius: var(--h-radius-xs);
+  color: var(--h-text-2);
+  font-size: 11.5px;
+}
+.h-add-queue .o-radios .o-check::before, .h-add-queue .o-radios .o-check::after { content: none; }
+.h-add-queue .o-radios input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.h-add-queue .o-radios .o-check:hover { color: var(--h-text); }
+.h-add-queue .o-radios .o-check:has(> input:checked) {
+  background: var(--h-raised);
+  color: var(--h-text);
+  font-weight: 600;
+}
+.h-add-queue .o-radios .o-check:has(> input:focus-visible) {
+  outline: 2px solid var(--h-text-2);
+  outline-offset: -1px;
+}
