@@ -379,6 +379,12 @@ function reason(error: unknown): string {
 
 const scoped = (base: string, vhost?: string) => (vhost ? `${base}/${v(vhost)}` : base)
 
+export const listShovelStatus = (c: Config, p: string, vhost?: string) =>
+  list<Record<string, unknown>>(c, p, scoped('/api/shovels', vhost))
+
+export const listFederationLinks = (c: Config, p: string, vhost?: string) =>
+  list<Record<string, unknown>>(c, p, scoped('/api/federation-links', vhost))
+
 export const listBindings = (c: Config, p: string, vhost?: string) =>
   list<Record<string, unknown>>(c, p, `${scoped('/api/bindings', vhost)}?columns=source,vhost,destination,destination_type,routing_key`)
 

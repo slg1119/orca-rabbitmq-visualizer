@@ -457,3 +457,17 @@ html.light {
   outline: 2px solid var(--h-text-2);
   outline-offset: -1px;
 }
+
+/* Cluster link status */
+.h-links .d-section-header { flex-wrap: wrap; row-gap: 2px !important; }
+.h-links .h-link-group > .o-text:first-child { margin-bottom: 3px; }
+.h-links .h-link-group + .h-link-group { padding-top: 8px !important; border-top: 1px solid var(--h-line); }
+.h-links .h-link + .h-link { border-top: 1px solid var(--h-line); }
+.h-links .d-list-row { padding-block: 5px !important; gap: 8px !important; align-items: start; }
+.h-links .d-list-title { flex-wrap: wrap; }
+.h-links .d-list-title > .o-text { max-width: 100%; }
+.h-links .d-list-main > .o-text { font: 11px/1.5 var(--h-mono); color: var(--h-text-2); overflow-wrap: anywhere; }
+.h-links .d-list-trailing { max-width: 36%; overflow-wrap: anywhere; }
+.h-links .d-list-trailing .o-time { font-size: 11px; }
+.h-links .o-text.t-danger { color: var(--h-coral-text); overflow-wrap: anywhere; }
+.h-links .h-link > .o-text.t-danger { margin-bottom: 5px; }
